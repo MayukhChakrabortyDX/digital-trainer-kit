@@ -1,0 +1,940 @@
+.trainer-app {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  background-color: #253445;
+  background-image:
+    radial-gradient(ellipse 80% 70% at 50% 45%, rgba(71, 102, 134, 0.35) 0%, rgba(22, 31, 42, 0.85) 100%),
+    linear-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px, 10px 10px, 10px 10px;
+  color: #1e293b;
+  overflow: hidden;
+}
+
+/* DT-241 Physical Powder-Coated Metal Chassis — Centered 1264x708 */
+.dt241-chassis {
+  position: relative;
+  width: 1264px;
+  height: 708px;
+  flex-shrink: 0;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.06) 0px,
+      rgba(255, 255, 255, 0.06) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #eff1f5 0%, #e4e7ed 60%, #d9dde5 100%);
+  color: #0f172a;
+  border: 3px solid #475569;
+  border-bottom: 7px solid #334155;
+  border-radius: 10px;
+  padding: 6px 12px 8px;
+  box-shadow:
+    0 14px 32px rgba(10, 15, 24, 0.42),
+    0 3px 8px rgba(10, 15, 24, 0.25),
+    inset 0 2px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.chassis-screw {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f8fafc, #64748b);
+  border: 1px solid #334155;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.chassis-screw::before,
+.chassis-screw::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  background: #334155;
+  transform: translate(-50%, -50%);
+}
+.chassis-screw::before { width: 7px; height: 1.5px; }
+.chassis-screw::after { width: 1.5px; height: 7px; }
+.chassis-screw.tl { top: 6px; left: 6px; }
+.chassis-screw.tr { top: 6px; right: 6px; }
+.chassis-screw.bl { bottom: 6px; left: 6px; }
+.chassis-screw.br { bottom: 6px; right: 6px; }
+
+/* DT-241 Silkscreen Header */
+.dt-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 10px;
+  border-bottom: 1.5px solid #94a3b8;
+  flex-shrink: 0;
+}
+
+.dt-model-tag {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.dt-main-title {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #dc2626;
+}
+
+/* Top Power & Supply Strip */
+.dt-top-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 50px;
+  padding: 0 12px;
+  border: 1.5px solid #64748b;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.4);
+  flex-shrink: 0;
+}
+
+.dt-power-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 100%;
+  padding: 0 14px 0 4px;
+  border-right: 1.5px solid #94a3b8;
+}
+
+.dt-pwr-sw-wrap,
+.dt-pwr-ind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+}
+
+.dt-pwr-led-slot {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dt-sub-lbl {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: #0f172a;
+}
+
+.dt-supply-sockets {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  height: 100%;
+}
+
+.dt-supply-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.socket-pair-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.dt-supply-lbl {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.dt-supply-lbl.vcc { color: #b91c1c; }
+.dt-supply-lbl.gnd { color: #0f172a; }
+
+.dt-top-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hw-wire-spool {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 4px;
+}
+
+.hw-ctrl-lbl {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-right: 2px;
+}
+
+.wire-swatch {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.wire-swatch:hover { transform: scale(1.18); }
+.wire-swatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #38bdf8;
+}
+
+.hw-lab-select {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  background: #1e293b;
+  color: #f1f5f9;
+  border: 1px solid #475569;
+  border-radius: 4px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.hw-push-btn {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #475569, #334155);
+  border: 1px solid #64748b;
+  color: #f8fafc;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #0f172a;
+}
+
+.hw-push-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #0f172a;
+}
+
+/* Illuminated Main Power Rocker Switch */
+.hardware-rocker-switch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.rocker-bezel {
+  width: 50px;
+  height: 30px;
+  border-radius: 4px;
+  background: #0f172a;
+  border: 2px solid #334155;
+  padding: 2px;
+  display: flex;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+.rocker-paddle {
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 7px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hardware-rocker-switch.on .rocker-paddle {
+  background: linear-gradient(90deg, #dc2626 0%, #ef4444 55%, #991b1b 100%);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.65);
+}
+
+.hardware-rocker-switch.off .rocker-paddle {
+  background: linear-gradient(90deg, #334155 0%, #1e293b 50%, #475569 100%);
+  color: #94a3b8;
+}
+
+/* 3-Column Body Grid (192px Inputs | 830px Breadboards | 192px Outputs = 1234px) */
+.dt-body-grid {
+  display: grid;
+  grid-template-columns: 192px 830px 192px;
+  gap: 10px;
+  height: 598px;
+  align-items: stretch;
+}
+
+.dt-side-column {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 598px;
+  padding: 6px 8px 5px;
+  border: 1.5px solid #64748b;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52), rgba(241, 245, 249, 0.25));
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+}
+
+.dt-col-list {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1;
+  gap: 2px;
+}
+
+.dt-io-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  height: 36px;
+}
+
+.dt-io-idx {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: #0f172a;
+  min-width: 16px;
+  text-align: center;
+}
+
+.dt-trace-line {
+  flex: 1;
+  height: 1.5px;
+  background: #475569;
+  min-width: 10px;
+}
+
+.dt-col-footer {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #94a3b8;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+/* Vertical Black Toggle Switches */
+.dt-black-toggle {
+  position: relative;
+  width: 26px;
+  height: 28px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dt-toggle-nut {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f8fafc, #64748b);
+  border: 1.5px solid #334155;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+}
+
+.dt-toggle-bat-vert {
+  position: absolute;
+  width: 8px;
+  height: 15px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #475569 0%, #1e293b 45%, #090d14 100%);
+  border: 1px solid #020617;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+  transition: transform 0.1s ease;
+}
+
+.dt-black-toggle.is-one .dt-toggle-bat-vert {
+  transform: translateY(-6px);
+}
+
+.dt-black-toggle.is-zero .dt-toggle-bat-vert {
+  transform: translateY(6px);
+}
+
+/* Patch Socket */
+.kit-socket-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.kit-socket-btn {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #0f172a;
+  border: 3px solid #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: crosshair;
+  padding: 0;
+  margin: 0;
+  line-height: 0;
+  transition: transform 0.1s ease;
+}
+
+.kit-socket-btn:hover { transform: scale(1.16); }
+
+.kit-socket-pin {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fef08a 0%, #ca8a04 65%, #713f12 100%);
+}
+
+.kit-socket-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* 3D Epoxy Domed Dual-Color LEDs (Red = 1, Green = 0, Off = Z) */
+.led-bezel {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #475569 0%, #1e293b 55%, #0f172a 100%);
+  border: 1.5px solid #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.dualed-dome {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  transition: all 0.08s ease;
+}
+
+.mini-dualed-bezel {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #475569, #0f172a);
+  border: 1px solid #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.4),
+    inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+.mini-dualed-dome {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  display: inline-block;
+  transition: all 0.08s ease;
+}
+
+.dualed-off {
+  background: radial-gradient(circle at 32% 28%, #f1f5f9 0%, #94a3b8 38%, #475569 80%, #334155 100%);
+  border: 1px solid #475569;
+  box-shadow:
+    inset 0 -3px 4px rgba(0, 0, 0, 0.55),
+    inset 0 2px 2px rgba(255, 255, 255, 0.5);
+  opacity: 0.75;
+}
+
+.dualed-red {
+  background: radial-gradient(circle at 30% 26%, #ffffff 0%, #ff8a8a 18%, #ef4444 52%, #b91c1c 82%, #7f1d1d 100%);
+  border: 1px solid #fca5a5;
+  box-shadow:
+    0 0 10px rgba(239, 68, 68, 0.9),
+    0 0 20px rgba(239, 68, 68, 0.5),
+    inset 0 -3px 5px rgba(127, 29, 29, 0.75),
+    inset 0 2px 2px rgba(255, 255, 255, 0.65);
+}
+
+.dualed-green {
+  background: radial-gradient(circle at 30% 26%, #ffffff 0%, #86efac 18%, #22c55e 52%, #15803d 82%, #14532d 100%);
+  border: 1px solid #86efac;
+  box-shadow:
+    0 0 10px rgba(34, 197, 94, 0.9),
+    0 0 20px rgba(34, 197, 94, 0.5),
+    inset 0 -3px 5px rgba(20, 83, 45, 0.75),
+    inset 0 2px 2px rgba(255, 255, 255, 0.65);
+}
+
+.dualed-amber {
+  background: radial-gradient(circle at 30% 26%, #fff7ed 0%, #fdba74 22%, #f97316 58%, #c2410c 90%);
+  border: 1px solid #fed7aa;
+  box-shadow:
+    0 0 10px rgba(249, 115, 22, 0.95),
+    inset 0 -3px 4px rgba(154, 52, 18, 0.7),
+    inset 0 2px 2px rgba(255, 255, 255, 0.6);
+}
+
+/* Center Stacked Dual Breadboards & Bottom Clock/Pulser */
+.dt-center-bay {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 830px;
+  height: 598px;
+  overflow: hidden;
+}
+
+.dt-stacked-breadboards {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dt-bb-caption {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #0f172a;
+  line-height: 14px;
+  height: 14px;
+}
+
+.breadboard-deck {
+  width: 830px;
+  height: 220px;
+  overflow: hidden;
+  border-radius: 5px;
+  border: 1px solid #cbd5e1;
+  background: #f8f5ee;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.1),
+    0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.breadboard-svg {
+  display: block;
+  width: 828px;
+  height: 218px;
+}
+
+.breadboard-svg.placing-mode { cursor: crosshair; }
+.bb-hole-group { cursor: crosshair; }
+.bb-hover-ring { opacity: 0; }
+.bb-hole-group:hover .bb-hover-ring { opacity: 1; }
+.bb-origin-ring { opacity: 1; }
+
+/* Bottom Clock & Pulser Strip */
+.dt-bottom-strip {
+  display: grid;
+  grid-template-columns: 504px 318px;
+  gap: 8px;
+  height: 60px;
+  flex-shrink: 0;
+}
+
+.dt-silkscreen-module {
+  border: 1.5px solid #64748b;
+  border-radius: 4px;
+  padding: 4px 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(241, 245, 249, 0.25));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 0 rgba(255, 255, 255, 0.7);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.dt-mod-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dt-mod-title {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.08em;
+}
+
+.dt-mod-sub {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.dt-clock-row,
+.dt-pulser-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 3D Mechanical Frequency Keycap Bank */
+.hw-freq-bank {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  background: #1e293b;
+  border: 1.5px solid #334155;
+  border-radius: 4px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+.hw-freq-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #475569 0%, #334155 100%);
+  border: 1px solid #64748b;
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #0f172a, inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: all 0.08s ease;
+}
+
+.hw-freq-btn:hover {
+  color: #ffffff;
+}
+
+.hw-freq-btn.active {
+  transform: translateY(1px);
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 1px 0 #0f172a, inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.hw-freq-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1e293b;
+  border: 1px solid #0f172a;
+}
+
+.hw-freq-btn.active .hw-freq-led {
+  background: #4ade80;
+  box-shadow: 0 0 6px #4ade80;
+}
+
+.dt-pulser-io {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dt-trace-short {
+  width: 14px;
+  height: 2px;
+  background: #334155;
+}
+
+.dt-clk-lbl {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+/* 3D Tactile Momentary Pulser Button */
+.hw-tactile-pulser {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.hw-tactile-pulser:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pulser-collar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #cbd5e1, #475569);
+  border: 1.5px solid #334155;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+
+.pulser-cap {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #fca5a5 0%, #ef4444 45%, #b91c1c 90%);
+  border: 1px solid #7f1d1d;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.45);
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+
+.hw-tactile-pulser.pressed:not(:disabled) .pulser-cap,
+.hw-tactile-pulser:active:not(:disabled) .pulser-cap {
+  transform: scale(0.92);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+.pulser-txt {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.dt-pulse-wave {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #334155;
+}
+
+/* Physical Molded Anti-Static ESD Foam IC Tray */
+.quick-ic-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 54px;
+  padding: 5px 10px;
+  background-color: #161920;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 0),
+    linear-gradient(180deg, #12151b 0%, #1d222b 100%);
+  background-size: 4px 4px, 100% 100%;
+  color: #f1f5f9;
+  border: 2px solid #475569;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 4px 10px rgba(0, 0, 0, 0.85),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.85);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.dock-label-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+  padding-right: 8px;
+  border-right: 1px solid #334155;
+}
+
+.dock-sub-hint {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: #38bdf8;
+  letter-spacing: 0.04em;
+}
+
+.dock-chips-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dock-ic-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 2px 4px 2px 9px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #272d3a 0%, #171b23 100%);
+  border: 1px solid #0b0e14;
+  color: #f1f5f9;
+  cursor: grab;
+  box-shadow:
+    0 3px 5px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.1s ease, border-color 0.1s ease;
+  touch-action: none;
+}
+
+/* Silver DIP legs along top and bottom of each IC in the foam tray */
+.dock-ic-chip::before,
+.dock-ic-chip::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    #cbd5e1 0px,
+    #cbd5e1 3px,
+    transparent 3px,
+    transparent 7px
+  );
+  pointer-events: none;
+}
+.dock-ic-chip::before { top: -4px; }
+.dock-ic-chip::after { bottom: -4px; }
+
+.dock-ic-chip:hover {
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+.dock-ic-chip.selected {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+}
+
+.dock-ic-chip.dragging { opacity: 0.4; }
+
+.dock-ic-notch {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 10px;
+  border-radius: 0 5px 5px 0;
+  background: #475569;
+}
+
+.dock-ic-name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dock-ic-sub {
+  font-size: 9px;
+  color: #94a3b8;
+}
+
+.dnd-ic-overlay {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border-radius: 4px;
+  background: #1e222b;
+  border: 2px solid #38bdf8;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+
+/* Wire Overlay */
+.wire-overlay-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  overflow: visible;
+}
+
+.wire-group {
+  pointer-events: auto;
+}
+
+.wire-hit-path {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.wire-overlay-svg.wiring-translucent .wire-group {
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.wire-overlay-svg.wiring-translucent .wire-hit-path {
+  pointer-events: none;
+}

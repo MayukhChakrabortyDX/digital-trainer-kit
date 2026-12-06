@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -16,6 +16,7 @@ import { IC_MAP } from './data/ics';
 import {
   BREADBOARD_COLS,
   clientXToBreadboardCol,
+  normalizeNodeId,
   runSimulation,
 } from './engine/simulator';
 import './styles/trainer.css';
@@ -55,8 +56,19 @@ export function App() {
   const [selectedIcId, setSelectedIcId] = useState<string | null>(null);
   const [placingIcId, setPlacingIcId] = useState<string | null>(null);
   const [dndDraggingIcId, setDndDraggingIcId] = useState<string | null>(null);
+  const [movingIc, setMovingIc] = useState<{
+    id: string;
+    icId: string;
+    origBoard: 1 | 2;
+    origCol: number;
+    grabOffsetCols: number;
+    targetBoard: 1 | 2;
+    targetCol: number;
+    moved: boolean;
+  } | null>(null);
 
   const benchRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const internalStatesRef = useRef<Record<string, Record<string, number>>>({});
   const wireDragJustStartedRef = useRef<boolean>(false);
   const [rearrangingWire, setRearrangingWire] = useState<JumperWire | null>(null);
@@ -223,8 +235,68 @@ export function App() {
     }
   };
 
-  const handleDeleteWire = (id: string) => {
+  const handleDeleteWire = useCallback((id: string) => {
     setWires((prev) => prev.filter((w) => w.id !== id));
+  }, []);
+
+  const handleSaveCircuit = useCallback(() => {
+    const payload = {
+      version: 1,
+      placedIcs,
+      wires,
+      inputSwitches,
+      clockMode,
+    };
+    const json = JSON.stringify(payload, null, 2);
+    try {
+      localStorage.setItem('dt241-saved-circuit', json);
+    } catch {
+      // Ignore storage quota errors
+    }
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'dt241-circuit.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [placedIcs, wires, inputSwitches, clockMode]);
+
+  const handleTriggerLoad = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (Array.isArray(data.placedIcs)) setPlacedIcs(data.placedIcs);
+        if (Array.isArray(data.wires)) setWires(data.wires);
+        if (Array.isArray(data.inputSwitches)) {
+          setInputSwitches(
+            Array.from({ length: 14 }, (_, i) => Boolean(data.inputSwitches[i]))
+          );
+        }
+        if (
+          data.clockMode === 'MANUAL' ||
+          data.clockMode === '1HZ' ||
+          data.clockMode === '2HZ' ||
+          data.clockMode === '5HZ'
+        ) {
+          setClockMode(data.clockMode);
+        }
+        internalStatesRef.current = {};
+        setWireStart(null);
+        setSelectedIcId(null);
+      } catch {
+        // Ignore malformed JSON files
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   const canPlaceAt = useCallback(
@@ -268,7 +340,7 @@ export function App() {
     setSelectedIcId(newIc.id);
   };
 
-  const handleMoveIc = (id: string, newStartCol: number, board: 1 | 2) => {
+  const handleMoveIc = useCallback((id: string, newStartCol: number, board: 1 | 2) => {
     const ic = placedIcs.find((x) => x.id === id);
     if (!ic || !canPlaceAt(ic.icId, newStartCol, board, id)) return;
     setPlacedIcs((prev) =>
@@ -276,7 +348,69 @@ export function App() {
         x.id === id ? { ...x, startCol: newStartCol, board } : x
       )
     );
-  };
+  }, [placedIcs, canPlaceAt]);
+
+  const handleStartMoveIc = useCallback((ic: PlacedIc, grabOffsetCols: number) => {
+    const board = ic.board ?? 1;
+    setMovingIc({
+      id: ic.id,
+      icId: ic.icId,
+      origBoard: board,
+      origCol: ic.startCol,
+      grabOffsetCols,
+      targetBoard: board,
+      targetCol: ic.startCol,
+      moved: false,
+    });
+  }, []);
+
+  // Cross-breadboard IC drag & drop
+  useEffect(() => {
+    if (!movingIc) return;
+    const def = IC_MAP[movingIc.icId];
+    if (!def) return;
+
+    const onMove = (e: PointerEvent) => {
+      const svgEl = document
+        .elementFromPoint(e.clientX, e.clientY)
+        ?.closest('svg[data-board]') as SVGSVGElement | null;
+      if (!svgEl) return;
+      const b = svgEl.getAttribute('data-board') === '2' ? 2 : 1;
+      const col = clientXToBreadboardCol(
+        svgEl,
+        e.clientX,
+        def.pinCount,
+        movingIc.grabOffsetCols
+      );
+      setMovingIc((prev) =>
+        prev
+          ? {
+              ...prev,
+              targetBoard: b,
+              targetCol: col,
+              moved:
+                prev.moved || b !== prev.origBoard || col !== prev.origCol,
+            }
+          : null
+      );
+    };
+
+    const onUp = () => {
+      if (movingIc.moved) {
+        handleMoveIc(movingIc.id, movingIc.targetCol, movingIc.targetBoard);
+      } else {
+        setSelectedIcId((prev) => (prev === movingIc.id ? null : movingIc.id));
+      }
+      setMovingIc(null);
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [movingIc, handleMoveIc]);
 
   const handleRemoveIc = (id: string) => {
     setPlacedIcs((prev) => prev.filter((ic) => ic.id !== id));
@@ -318,6 +452,29 @@ export function App() {
       handlePlaceIc(icId, col, board);
     }
   };
+
+  const connectedSockets = useMemo(() => {
+    const set = new Set<string>();
+    for (const w of wires) {
+      set.add(normalizeNodeId(w.from));
+      set.add(normalizeNodeId(w.to));
+    }
+    return set;
+  }, [wires]);
+
+  const movingPreview = useMemo(
+    () =>
+      movingIc
+        ? {
+            id: movingIc.id,
+            icId: movingIc.icId,
+            board: movingIc.targetBoard,
+            startCol: movingIc.targetCol,
+            moved: movingIc.moved,
+          }
+        : null,
+    [movingIc]
+  );
 
   return (
     <DndContext
@@ -362,10 +519,19 @@ export function App() {
             wireColors={WIRE_COLORS}
             wireColor={wireColor}
             onChangeWireColor={setWireColor}
+            onSaveCircuit={handleSaveCircuit}
+            onLoadCircuit={handleTriggerLoad}
             onClearWires={() => {
               setWires([]);
               setWireStart(null);
             }}
+          />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            style={{ display: 'none' }}
+            onChange={handleFileChange}
           />
 
           {/* DT-241 3-Column Body: Left Inputs | Center Dual Breadboards | Right Outputs */}
@@ -379,6 +545,7 @@ export function App() {
                 )
               }
               nodeStates={simulation.nodeStates}
+              connectedSockets={connectedSockets}
               wireStart={wireStart}
             />
 
@@ -388,10 +555,10 @@ export function App() {
                   board={1}
                   placedIcs={placedIcs}
                   selectedIcId={selectedIcId}
-                  onSelectIc={setSelectedIcId}
                   placingIcId={placingIcId}
                   onPlaceIc={handlePlaceIc}
-                  onMoveIc={handleMoveIc}
+                  onStartMoveIc={handleStartMoveIc}
+                  movingPreview={movingPreview}
                   onRemoveIc={handleRemoveIc}
                   dndDraggingIcId={dndDraggingIcId}
                   wireStart={wireStart}
@@ -402,10 +569,10 @@ export function App() {
                   board={2}
                   placedIcs={placedIcs}
                   selectedIcId={selectedIcId}
-                  onSelectIc={setSelectedIcId}
                   placingIcId={placingIcId}
                   onPlaceIc={handlePlaceIc}
-                  onMoveIc={handleMoveIc}
+                  onStartMoveIc={handleStartMoveIc}
+                  movingPreview={movingPreview}
                   onRemoveIc={handleRemoveIc}
                   dndDraggingIcId={dndDraggingIcId}
                   wireStart={wireStart}

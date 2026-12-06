@@ -12,6 +12,8 @@ interface TopPowerBarProps {
   wireColors: { name: string; hex: string }[];
   wireColor: string;
   onChangeWireColor: (hex: string) => void;
+  onSaveCircuit: () => void;
+  onLoadCircuit: () => void;
   onClearWires: () => void;
 }
 
@@ -23,6 +25,8 @@ export const TopPowerBar: React.FC<TopPowerBarProps> = React.memo(({
   wireColors,
   wireColor,
   onChangeWireColor,
+  onSaveCircuit,
+  onLoadCircuit,
   onClearWires,
 }) => {
   return (
@@ -108,6 +112,24 @@ export const TopPowerBar: React.FC<TopPowerBarProps> = React.memo(({
             />
           ))}
         </div>
+
+        <button
+          type="button"
+          className="hw-push-btn"
+          onClick={onSaveCircuit}
+          title="Save circuit to JSON file"
+        >
+          SAVE
+        </button>
+
+        <button
+          type="button"
+          className="hw-push-btn"
+          onClick={onLoadCircuit}
+          title="Load circuit from JSON file"
+        >
+          LOAD
+        </button>
 
         <button
           type="button"

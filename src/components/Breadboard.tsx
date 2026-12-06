@@ -12,14 +12,22 @@ import {
 } from '../engine/simulator';
 import type { PlacedIc, SimulationResult } from '../types/trainer';
 
+interface MovingIcPreview {
+  id: string;
+  icId: string;
+  board: 1 | 2;
+  startCol: number;
+  moved: boolean;
+}
+
 interface BreadboardProps {
   board: 1 | 2;
   placedIcs: PlacedIc[];
   selectedIcId: string | null;
-  onSelectIc: (id: string | null) => void;
   placingIcId: string | null;
   onPlaceIc: (icId: string, startCol: number, board: 1 | 2) => void;
-  onMoveIc: (id: string, newStartCol: number, board: 1 | 2) => void;
+  onStartMoveIc: (ic: PlacedIc, grabOffsetCols: number) => void;
+  movingPreview: MovingIcPreview | null;
   onRemoveIc: (id: string) => void;
   dndDraggingIcId: string | null;
   wireStart: string | null;
@@ -62,10 +70,10 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
   board,
   placedIcs,
   selectedIcId,
-  onSelectIc,
   placingIcId,
   onPlaceIc,
-  onMoveIc,
+  onStartMoveIc,
+  movingPreview,
   onRemoveIc,
   dndDraggingIcId,
   wireStart,
@@ -74,14 +82,6 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [ghostCol, setGhostCol] = useState<number | null>(null);
-  const [draggingPlaced, setDraggingPlaced] = useState<{
-    id: string;
-    icId: string;
-    origCol: number;
-    targetCol: number;
-    grabOffsetCols: number;
-    moved: boolean;
-  } | null>(null);
 
   const { setNodeRef: setDropRef, isOver } = useDroppable({
     id: `breadboard-ravine-${board}`,
@@ -136,10 +136,13 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
     return map;
   }, [boardIcs]);
 
+  const activeMoveHere =
+    movingPreview && movingPreview.board === board ? movingPreview : null;
+
   const activeGhostIcId =
-    draggingPlaced?.icId ?? placingIcId ?? (isOver ? dndDraggingIcId : null);
+    activeMoveHere?.icId ?? placingIcId ?? (isOver ? dndDraggingIcId : null);
   const activeGhostDef = activeGhostIcId ? IC_MAP[activeGhostIcId] : null;
-  const activeGhostCol = draggingPlaced ? draggingPlaced.targetCol : ghostCol;
+  const activeGhostCol = activeMoveHere ? activeMoveHere.startCol : ghostCol;
 
   const isColRangeFree = useCallback(
     (startCol: number, span: number, ignoreIcId?: string): boolean => {
@@ -166,32 +169,12 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
     return isColRangeFree(
       activeGhostCol,
       activeGhostDef.pinCount / 2,
-      draggingPlaced?.id
+      activeMoveHere?.id
     );
-  }, [activeGhostDef, activeGhostCol, draggingPlaced, isColRangeFree]);
+  }, [activeGhostDef, activeGhostCol, activeMoveHere, isColRangeFree]);
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!svgRef.current) return;
-    if (draggingPlaced) {
-      const def = IC_MAP[draggingPlaced.icId];
-      if (!def) return;
-      const nextCol = clientXToBreadboardCol(
-        svgRef.current,
-        e.clientX,
-        def.pinCount,
-        draggingPlaced.grabOffsetCols
-      );
-      setDraggingPlaced((prev) =>
-        prev
-          ? {
-              ...prev,
-              targetCol: nextCol,
-              moved: prev.moved || nextCol !== prev.origCol,
-            }
-          : null
-      );
-      return;
-    }
     if (placingIcId) {
       const def = IC_MAP[placingIcId];
       if (!def) return;
@@ -199,28 +182,6 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
       setGhostCol(
         clientXToBreadboardCol(svgRef.current, e.clientX, def.pinCount, centerOffset)
       );
-    }
-  };
-
-  const handleSvgPointerUp = () => {
-    if (draggingPlaced) {
-      const def = IC_MAP[draggingPlaced.icId];
-      if (
-        def &&
-        draggingPlaced.moved &&
-        isColRangeFree(
-          draggingPlaced.targetCol,
-          def.pinCount / 2,
-          draggingPlaced.id
-        )
-      ) {
-        onMoveIc(draggingPlaced.id, draggingPlaced.targetCol, board);
-      } else if (!draggingPlaced.moved) {
-        onSelectIc(
-          selectedIcId === draggingPlaced.id ? null : draggingPlaced.id
-        );
-      }
-      setDraggingPlaced(null);
     }
   };
 
@@ -291,10 +252,8 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
         className={`breadboard-svg ${placingIcId ? 'placing-mode' : ''}`}
         data-board={board}
         onPointerMove={handleSvgPointerMove}
-        onPointerUp={handleSvgPointerUp}
         onPointerLeave={() => {
           if (!dndDraggingIcId) setGhostCol(null);
-          if (draggingPlaced) setDraggingPlaced(null);
         }}
         onClick={handleSvgClick}
       >
@@ -477,7 +436,7 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
           const bodyY = 104;
           const bodyH = 22;
           const isSelected = selectedIcId === ic.id;
-          const isBeingDragged = draggingPlaced?.id === ic.id;
+          const isBeingDragged = movingPreview?.id === ic.id;
           const pwr = simulation.icPowerStatus[ic.id];
           const powered = powerOn && pwr?.powered;
 
@@ -485,7 +444,7 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
             <g
               key={ic.id}
               className="placed-ic-group"
-              opacity={isBeingDragged && draggingPlaced.moved ? 0.35 : 1}
+              opacity={isBeingDragged && movingPreview.moved ? 0.35 : 1}
               onPointerDown={(e) => {
                 if (e.button !== 0 || placingIcId || wireStart) return;
                 e.stopPropagation();
@@ -501,14 +460,7 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
                     Math.min(span - 1, pointerCol - ic.startCol)
                   );
                 }
-                setDraggingPlaced({
-                  id: ic.id,
-                  icId: ic.icId,
-                  origCol: ic.startCol,
-                  targetCol: ic.startCol,
-                  grabOffsetCols,
-                  moved: false,
-                });
+                onStartMoveIc(ic, grabOffsetCols);
               }}
               onContextMenu={(e) => {
                 e.preventDefault();

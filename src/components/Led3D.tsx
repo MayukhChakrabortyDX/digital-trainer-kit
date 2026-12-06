@@ -55,6 +55,7 @@ export const Led3D: React.FC<Led3DProps> = ({ state, size = 26, title }) => {
       style={{
         display: 'block',
         flexShrink: 0,
+        overflow: 'visible',
       }}
     >
       {title && <title>{title}</title>}
@@ -70,11 +71,24 @@ export const Led3D: React.FC<Led3DProps> = ({ state, size = 26, title }) => {
           <stop offset="76%" stopColor={p.edge} />
           <stop offset="100%" stopColor={p.rim} />
         </radialGradient>
+        {isLit && (
+          <radialGradient id={`glow-${uid}`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={p.mid} stopOpacity="0.85" />
+            <stop offset="45%" stopColor={p.mid} stopOpacity="0.38" />
+            <stop offset="100%" stopColor={p.mid} stopOpacity="0" />
+          </radialGradient>
+        )}
       </defs>
 
-      {/* Lightweight outer glow ring when lit */}
+      {/* Lightweight vector outer glow halo when lit */}
       {isLit && (
-        <circle cx="16" cy="16" r="16" fill={p.glow} opacity="0.28" />
+        <circle
+          cx="16"
+          cy="16"
+          r="25"
+          fill={`url(#glow-${uid})`}
+          pointerEvents="none"
+        />
       )}
 
       {/* Outer metallic mounting collar */}

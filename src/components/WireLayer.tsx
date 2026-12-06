@@ -125,25 +125,27 @@ export const WireLayer: React.FC<WireLayerProps> = React.memo(({
 
   // Direct DOM update for live wire preview — zero React re-renders on mousemove
   useEffect(() => {
-    if (!wireStart || !startPt) return;
-
-    const updatePreview = (clientX: number, clientY: number) => {
+    const onPointerMove = (e: PointerEvent) => {
       const bench = benchRef.current;
       if (!bench) return;
       const rect = bench.getBoundingClientRect();
       const pt = {
-        x: clientX - (rect.left + bench.clientLeft),
-        y: clientY - (rect.top + bench.clientTop),
+        x: e.clientX - (rect.left + bench.clientLeft),
+        y: e.clientY - (rect.top + bench.clientTop),
       };
       lastPointerRef.current = pt;
-      const d = buildWirePath(startPt, pt, 0);
-      previewShadowRef.current?.setAttribute('d', d);
-      previewLineRef.current?.setAttribute('d', d);
+      if (wireStart && startPt) {
+        const d = buildWirePath(startPt, pt, 0);
+        previewShadowRef.current?.setAttribute('d', d);
+        previewLineRef.current?.setAttribute('d', d);
+      }
     };
 
-    const onPointerMove = (e: PointerEvent) => {
-      updatePreview(e.clientX, e.clientY);
-    };
+    if (wireStart && startPt && lastPointerRef.current) {
+      const d = buildWirePath(startPt, lastPointerRef.current, 0);
+      previewShadowRef.current?.setAttribute('d', d);
+      previewLineRef.current?.setAttribute('d', d);
+    }
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     return () => {

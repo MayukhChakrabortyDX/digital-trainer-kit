@@ -9,6 +9,7 @@ interface InputColumnProps {
   inputSwitches: boolean[];
   onToggleInput: (index: number) => void;
   nodeStates: Record<string, SignalLevel>;
+  connectedSockets: Set<string>;
   wireStart: string | null;
 }
 
@@ -17,6 +18,7 @@ export const InputColumn: React.FC<InputColumnProps> = React.memo(({
   inputSwitches,
   onToggleInput,
   nodeStates,
+  connectedSockets,
   wireStart,
 }) => {
   return (
@@ -25,11 +27,9 @@ export const InputColumn: React.FC<InputColumnProps> = React.memo(({
         {Array.from({ length: 14 }, (_, idx) => {
           const isOn = inputSwitches[idx] ?? false;
           const nodeId = `kit:in:${idx}`;
-          const ledState: LedColorState = !powerOn
-            ? 'off'
-            : isOn
-              ? 'red'
-              : 'green';
+          const isWired = connectedSockets.has(nodeId);
+          const ledState: LedColorState =
+            !powerOn || !isWired ? 'off' : isOn ? 'red' : 'green';
 
           return (
             <div key={idx} className="dt-io-row">

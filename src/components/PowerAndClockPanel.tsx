@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ClockMode, SignalLevel } from '../types/trainer';
 import { KitSocket } from './KitSocket';
 import { Led3D } from './Led3D';
@@ -12,9 +12,17 @@ interface TopPowerBarProps {
   wireColors: { name: string; hex: string }[];
   wireColor: string;
   onChangeWireColor: (hex: string) => void;
+  onOpenConvertToIc: () => void;
   onSaveCircuit: () => void;
   onLoadCircuit: () => void;
+  onSaveSession: () => void;
+  onLoadSession: () => void;
   onClearWires: () => void;
+  onClearBoard: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
 }
 
 export const TopPowerBar: React.FC<TopPowerBarProps> = React.memo(({
@@ -25,10 +33,46 @@ export const TopPowerBar: React.FC<TopPowerBarProps> = React.memo(({
   wireColors,
   wireColor,
   onChangeWireColor,
+  onOpenConvertToIc,
   onSaveCircuit,
   onLoadCircuit,
+  onSaveSession,
+  onLoadSession,
   onClearWires,
+  onClearBoard,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
 }) => {
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (
+        actionWrapRef.current &&
+        !actionWrapRef.current.contains(e.target as Node)
+      ) {
+        setActionsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActionsOpen(false);
+    };
+    document.addEventListener('mousedown', onDocDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [actionsOpen]);
+
+  const runAction = (fn: () => void) => {
+    setActionsOpen(false);
+    fn();
+  };
   return (
     <div className="dt-top-strip">
       {/* Power Switch Box */}
@@ -115,30 +159,104 @@ export const TopPowerBar: React.FC<TopPowerBarProps> = React.memo(({
 
         <button
           type="button"
-          className="hw-push-btn"
-          onClick={onSaveCircuit}
-          title="Save circuit to JSON file"
+          className="hw-push-btn hw-hist-btn"
+          onClick={onUndo}
+          disabled={!canUndo}
+          title="Undo (Ctrl+Z)"
+          aria-label="Undo"
         >
-          SAVE
+          ↶
         </button>
 
         <button
           type="button"
-          className="hw-push-btn"
-          onClick={onLoadCircuit}
-          title="Load circuit from JSON file"
+          className="hw-push-btn hw-hist-btn"
+          onClick={onRedo}
+          disabled={!canRedo}
+          title="Redo (Ctrl+Y / Ctrl+Shift+Z)"
+          aria-label="Redo"
         >
-          LOAD
+          ↷
         </button>
 
-        <button
-          type="button"
-          className="hw-push-btn"
-          onClick={onClearWires}
-          title="Clear all jumper wires"
-        >
-          CLR WIRES
-        </button>
+        <div className="hw-action-wrap" ref={actionWrapRef}>
+          <button
+            type="button"
+            className={`hw-push-btn primary hw-action-trigger ${actionsOpen ? 'open' : ''}`}
+            onClick={() => setActionsOpen((o) => !o)}
+            aria-expanded={actionsOpen}
+            aria-haspopup="menu"
+          >
+            ACTION ▾
+          </button>
+
+          {actionsOpen && (
+            <div className="hw-action-menu" role="menu">
+              <button
+                type="button"
+                className="hw-action-item accent"
+                role="menuitem"
+                onClick={() => runAction(onOpenConvertToIc)}
+              >
+                MAKE IC
+              </button>
+              <button
+                type="button"
+                className="hw-action-item"
+                role="menuitem"
+                onClick={() => runAction(onSaveCircuit)}
+              >
+                SAVE (.JSON)
+              </button>
+              <button
+                type="button"
+                className="hw-action-item"
+                role="menuitem"
+                onClick={() => runAction(onLoadCircuit)}
+              >
+                LOAD (.JSON)
+              </button>
+
+              <div className="hw-action-divider" />
+
+              <button
+                type="button"
+                className="hw-action-item"
+                role="menuitem"
+                onClick={() => runAction(onSaveSession)}
+              >
+                SAVE SESSION
+              </button>
+              <button
+                type="button"
+                className="hw-action-item"
+                role="menuitem"
+                onClick={() => runAction(onLoadSession)}
+              >
+                LOAD SESSION
+              </button>
+
+              <div className="hw-action-divider" />
+
+              <button
+                type="button"
+                className="hw-action-item"
+                role="menuitem"
+                onClick={() => runAction(onClearWires)}
+              >
+                CLEAR WIRES
+              </button>
+              <button
+                type="button"
+                className="hw-action-item danger"
+                role="menuitem"
+                onClick={() => runAction(onClearBoard)}
+              >
+                CLEAR BOARD
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

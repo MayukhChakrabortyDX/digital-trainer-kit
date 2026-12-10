@@ -449,3 +449,9 @@ export const IC_CATALOG: IcDefinition[] = [
 export const IC_MAP: Record<string, IcDefinition> = Object.fromEntries(
   IC_CATALOG.map((ic) => [ic.id, ic])
 );
+
+export const CUSTOM_IC_MAP: Record<string, IcDefinition> = {};
+
+export function getIcDefinition(icId: string): IcDefinition | undefined {
+  return IC_MAP[icId] ?? CUSTOM_IC_MAP[icId];
+}

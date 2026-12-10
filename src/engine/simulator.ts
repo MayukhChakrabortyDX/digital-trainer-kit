@@ -1,4 +1,4 @@
-import { IC_MAP } from '../data/ics';
+import { getIcDefinition } from '../data/ics';
 import type {
   JumperWire,
   PlacedIc,
@@ -16,7 +16,7 @@ export const BB_SVG_H = 218;
 export function clientXToBreadboardCol(
   svgEl: SVGSVGElement,
   clientX: number,
-  pinCount: 14 | 16,
+  pinCount: number,
   colOffset = 0
 ): number {
   const rect = svgEl.getBoundingClientRect();
@@ -65,7 +65,7 @@ export function getElectricalGroup(rawNodeId: string): string {
  */
 export function getIcPinHoleId(
   pin: number,
-  pinCount: 14 | 16,
+  pinCount: number,
   startCol: number,
   board: 1 | 2 = 1
 ): string {
@@ -149,6 +149,7 @@ export function runSimulation(params: {
   placedIcs: PlacedIc[];
   wires: JumperWire[];
   prevInternalStates: Record<string, Record<string, number>>;
+  allowSequentialEdge?: boolean;
 }): SimulationResult {
   const {
     powerOn,
@@ -157,6 +158,7 @@ export function runSimulation(params: {
     placedIcs,
     wires,
     prevInternalStates,
+    allowSequentialEdge = true,
   } = params;
 
   if (!powerOn) {
@@ -226,7 +228,7 @@ export function runSimulation(params: {
       }
 
       for (const placed of placedIcs) {
-        const def = IC_MAP[placed.icId];
+        const def = getIcDefinition(placed.icId);
         if (!def) continue;
         const board = placed.board ?? 1;
 
@@ -297,18 +299,20 @@ export function runSimulation(params: {
   settleCombinational(prevInternalStates);
 
   // Phase 2: Capture any synchronous clock edges once
-  for (const placed of placedIcs) {
-    const def = IC_MAP[placed.icId];
-    if (!def || !icPowerStatus[placed.id]?.powered) continue;
-    const board = placed.board ?? 1;
-    const evalResult = def.evaluate({
-      readPin: (pin) =>
-        getNetLevel(getIcPinHoleId(pin, def.pinCount, placed.startCol, board)),
-      prevState: prevInternalStates[placed.id] ?? {},
-      allowEdge: true,
-    });
-    if (evalResult.nextState) {
-      nextInternalStates[placed.id] = evalResult.nextState;
+  if (allowSequentialEdge) {
+    for (const placed of placedIcs) {
+      const def = getIcDefinition(placed.icId);
+      if (!def || !icPowerStatus[placed.id]?.powered) continue;
+      const board = placed.board ?? 1;
+      const evalResult = def.evaluate({
+        readPin: (pin) =>
+          getNetLevel(getIcPinHoleId(pin, def.pinCount, placed.startCol, board)),
+        prevState: prevInternalStates[placed.id] ?? {},
+        allowEdge: true,
+      });
+      if (evalResult.nextState) {
+        nextInternalStates[placed.id] = evalResult.nextState;
+      }
     }
   }
 
@@ -371,7 +375,7 @@ export function runSimulation(params: {
 
   const icPinStates: SimulationResult['icPinStates'] = {};
   for (const placed of placedIcs) {
-    const def = IC_MAP[placed.icId];
+    const def = getIcDefinition(placed.icId);
     if (!def) continue;
     const board = placed.board ?? 1;
     icPinStates[placed.id] = {};

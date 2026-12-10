@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
-import { IC_MAP } from '../data/ics';
+import { getIcDefinition } from '../data/ics';
 import {
   BB_LEFT_PAD,
   BB_PITCH,
@@ -91,7 +91,7 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
   // Track pointer during @dnd-kit drag so ghost preview follows cursor over the breadboard
   useEffect(() => {
     if (!dndDraggingIcId || !isOver) return;
-    const def = IC_MAP[dndDraggingIcId];
+    const def = getIcDefinition(dndDraggingIcId);
     if (!def) return;
     const onMove = (e: PointerEvent) => {
       if (!svgRef.current) return;
@@ -116,7 +116,7 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
   const colPinMap = useMemo(() => {
     const map = new Map<number, { top?: string; bot?: string }>();
     for (const ic of boardIcs) {
-      const def = IC_MAP[ic.icId];
+      const def = getIcDefinition(ic.icId);
       if (!def) continue;
       const half = def.pinCount / 2;
       for (const p of def.pins) {
@@ -141,7 +141,7 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
 
   const activeGhostIcId =
     activeMoveHere?.icId ?? placingIcId ?? (isOver ? dndDraggingIcId : null);
-  const activeGhostDef = activeGhostIcId ? IC_MAP[activeGhostIcId] : null;
+  const activeGhostDef = activeGhostIcId ? getIcDefinition(activeGhostIcId) : null;
   const activeGhostCol = activeMoveHere ? activeMoveHere.startCol : ghostCol;
 
   const isColRangeFree = useCallback(
@@ -149,7 +149,7 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
       if (startCol < 1 || startCol + span - 1 > BREADBOARD_COLS) return false;
       for (const ic of boardIcs) {
         if (ic.id === ignoreIcId) continue;
-        const def = IC_MAP[ic.icId];
+        const def = getIcDefinition(ic.icId);
         if (!def) continue;
         const otherSpan = def.pinCount / 2;
         if (
@@ -176,7 +176,7 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!svgRef.current) return;
     if (placingIcId) {
-      const def = IC_MAP[placingIcId];
+      const def = getIcDefinition(placingIcId);
       if (!def) return;
       const centerOffset = Math.floor(def.pinCount / 4);
       setGhostCol(
@@ -427,7 +427,7 @@ export const Breadboard: React.FC<BreadboardProps> = React.memo(({
 
         {/* Placed DIP ICs */}
         {boardIcs.map((ic) => {
-          const def = IC_MAP[ic.icId];
+          const def = getIcDefinition(ic.icId);
           if (!def) return null;
           const span = def.pinCount / 2;
           const xStart = colX(ic.startCol);

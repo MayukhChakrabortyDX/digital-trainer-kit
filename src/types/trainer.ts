@@ -30,7 +30,7 @@ export interface IcDefinition {
   name: string; // e.g., '74LS00'
   title: string; // e.g., 'Quad 2-Input NAND Gate'
   category: 'Basic Gates' | 'Flip-Flops' | 'Combinational' | 'Arithmetic';
-  pinCount: 14 | 16;
+  pinCount: number;
   description: string;
   pins: IcPinDef[];
   evaluate: (ctx: IcEvalContext) => IcEvalResult;
@@ -67,6 +67,33 @@ export interface SimulationResult {
   warnings: string[];
   /** Updated sequential state per placed IC. */
   icInternalStates: Record<string, Record<string, number>>;
+}
+
+export interface CustomIcPinBinding {
+  sourceNodeId: string; // e.g., 'kit:in:0', 'kit:clk:0', 'kit:out:2'
+  label: string;
+  direction: 'INPUT' | 'OUTPUT';
+  unitIndex?: number;
+}
+
+export interface CustomIcBlueprint {
+  id: string;
+  name: string;
+  series?: string; // e.g. 'C01-XX'
+  description: string;
+  pinCount: number;
+  integration?: number;
+  vccPin: number;
+  gndPin: number;
+  pinBindings: Record<number, CustomIcPinBinding>;
+  ics: PlacedIc[];
+  wires: JumperWire[];
+}
+
+export interface CustomIcSeriesFile {
+  version: 1;
+  series: string;
+  ics: CustomIcBlueprint[];
 }
 
 export interface LabPreset {

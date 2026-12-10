@@ -7,36 +7,36 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
-import { Breadboard } from '../components/Breadboard';
-import { ConvertToIcModal } from '../components/ConvertToIcModal';
-import { InputColumn, OutputColumn } from '../components/IoPanel';
-import { BottomClockBar, TopPowerBar } from '../components/PowerAndClockPanel';
-import { QuickIcDock } from '../components/QuickIcDock';
-import { WireLayer } from '../components/WireLayer';
-import { getIcDefinition } from '../data/ics';
+import { Breadboard } from './components/Breadboard';
+import { ConvertToIcModal } from './components/ConvertToIcModal';
+import { InputColumn, OutputColumn } from './components/IoPanel';
+import { BottomClockBar, TopPowerBar } from './components/PowerAndClockPanel';
+import { QuickIcDock } from './components/QuickIcDock';
+import { WireLayer } from './components/WireLayer';
+import { getIcDefinition } from './data/ics';
 import {
   loadPersistentSession,
   savePersistentSession,
-} from '../engine/sessionDb';
+} from './engine/sessionDb';
 import {
   loadCustomIcBlueprints,
   registerCustomIcs,
   saveCustomIcBlueprints,
-} from '../engine/customIc';
+} from './engine/customIc';
 import {
   BREADBOARD_COLS,
   clientXToBreadboardCol,
   normalizeNodeId,
   runSimulation,
-} from '../engine/simulator';
-import '../styles/trainer.css';
+} from './engine/simulator';
+import './styles/trainer.css';
 import type {
   ClockMode,
   CustomIcBlueprint,
   JumperWire,
   PlacedIc,
   SimulationResult,
-} from '../types/trainer';
+} from './types/trainer';
 
 const WIRE_COLORS = [
   { name: 'Red', hex: '#ef4444' },

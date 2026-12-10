@@ -1,0 +1,329 @@
+/* =====================================================================
+   SPS-3010CII Dual DC Power Supply (Dark + Red Protective Boot)
+   ===================================================================== */
+
+.psu-standalone {
+  position: fixed;
+  width: 510px;
+  padding: 6px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 60%, #b91c1c 100%);
+  border: 2px solid #991b1b;
+  box-shadow:
+    0 22px 46px rgba(2, 6, 23, 0.72),
+    0 4px 12px rgba(0, 0, 0, 0.55),
+    inset 0 2px 3px rgba(255, 255, 255, 0.35),
+    inset 0 -3px 5px rgba(127, 29, 29, 0.7);
+  z-index: 210;
+  cursor: grab;
+  user-select: none;
+  font-family: var(--font-mono);
+}
+
+.psu-standalone:active {
+  cursor: grabbing;
+}
+
+.psu-chassis {
+  background: linear-gradient(180deg, #45474f 0%, #31333a 42%, #202227 100%);
+  border: 1.5px solid #18181b;
+  border-radius: 13px;
+  padding: 9px 11px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.psu-upper-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.psu-led-screen {
+  background: #070a10;
+  border: 2px solid #09090b;
+  border-radius: 7px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.9),
+    0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.psu-led-screen.powered-off .psu-led-num,
+.psu-led-screen.powered-off .psu-led-unit,
+.psu-led-screen.powered-off .psu-flag,
+.psu-led-screen.powered-off .psu-ch-lbl {
+  opacity: 0.18;
+}
+
+.psu-led-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.psu-led-num {
+  font-size: 20px;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: 0.04em;
+  text-align: right;
+  text-shadow: 0 0 8px rgba(248, 250, 252, 0.25);
+}
+
+.psu-led-unit {
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.psu-led-flags {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  align-items: center;
+  font-size: 8px;
+  font-weight: 800;
+  margin-bottom: 2px;
+}
+
+.psu-flag {
+  color: #475569;
+  text-align: center;
+}
+
+.psu-flag.cv.on {
+  color: #4ade80;
+  text-shadow: 0 0 6px rgba(74, 222, 128, 0.7);
+}
+
+.psu-flag.ocp.on {
+  color: #facc15;
+}
+
+.psu-ch-lbl {
+  color: #64748b;
+  text-align: center;
+}
+
+.psu-ch-lbl.sel {
+  color: #38bdf8;
+}
+
+.psu-ctrl-panel {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  background: linear-gradient(180deg, #1e2026 0%, #15171c 100%);
+  border: 1.5px solid #3f3f46;
+  border-radius: 7px;
+  padding: 7px 8px;
+}
+
+.psu-btn-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.psu-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.psu-pill-btn {
+  height: 21px;
+  border-radius: 10px;
+  border: 1px solid #09090b;
+  background: linear-gradient(180deg, #52525b, #27272a);
+  color: #f4f4f5;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.psu-pill-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.psu-pill-btn.ch-on {
+  background: linear-gradient(180deg, #4ade80, #16a34a);
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.psu-pill-btn.amber-on {
+  background: linear-gradient(180deg, #fde047, #eab308);
+  border-color: #ca8a04;
+  color: #18181b;
+}
+
+.psu-pill-btn.output.out-on {
+  background: linear-gradient(180deg, #0ea5e9, #0284c7);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+}
+
+.psu-usb-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 3px;
+  border-top: 1px solid #27272a;
+}
+
+.psu-usb-a,
+.psu-usb-c {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 6.5px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.psu-usb-slot {
+  width: 20px;
+  height: 7px;
+  background: #09090b;
+  border: 1px solid #52525b;
+  border-radius: 1px;
+}
+
+.psu-usbc-slot {
+  width: 14px;
+  height: 6px;
+  background: #09090b;
+  border: 1px solid #52525b;
+  border-radius: 3px;
+}
+
+.psu-knobs-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+}
+
+.psu-knob {
+  width: 34px;
+  height: 34px;
+}
+
+.psu-terminal-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #1e2026 0%, #15171c 100%);
+  border: 1.5px solid #3f3f46;
+}
+
+.psu-rocker {
+  width: 24px;
+  height: 34px;
+  border-radius: 4px;
+  border: 1.5px solid #09090b;
+  background: linear-gradient(180deg, #3f3f46, #18181b);
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+.psu-rocker.on {
+  border-color: #dc2626;
+  background: linear-gradient(180deg, #ef4444, #991b1b);
+  color: #ffffff;
+}
+
+.psu-post-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.psu-post-hdr {
+  font-size: 7px;
+  font-weight: 800;
+  color: #cbd5e1;
+  letter-spacing: 0.04em;
+}
+
+.psu-post-pair {
+  display: flex;
+  gap: 8px;
+}
+
+.psu-post-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.psu-post-btn.armed {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.psu-post-cap {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #cbd5e1;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.25),
+    0 2px 5px rgba(0, 0, 0, 0.65);
+}
+
+.psu-post-cap.black {
+  background: radial-gradient(circle at 35% 30%, #3f3f46, #18181b 75%);
+}
+
+.psu-post-cap.red {
+  background: radial-gradient(circle at 35% 30%, #f87171, #dc2626 75%);
+}
+
+.psu-post-hole {
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.psu-detach-btn {
+  padding: 3px 6px;
+  font-size: 7.5px;
+}

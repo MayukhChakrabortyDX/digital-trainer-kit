@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Led3D } from '../components/Led3D';
+import { Led3D } from '../simulators/ic-trainer';
 import '../styles/home.css';
 
 interface LabInstrument {
@@ -14,6 +14,11 @@ const INSTRUMENTS: LabInstrument[] = [
     id: 'ic-trainer',
     title: 'DIGITAL IC TRAINER',
     route: '/ic-trainer',
+  },
+  {
+    id: 'analog-trainer',
+    title: 'ANALOG ELECTRONICS TRAINER',
+    route: '/analog-trainer',
   },
 ];
 

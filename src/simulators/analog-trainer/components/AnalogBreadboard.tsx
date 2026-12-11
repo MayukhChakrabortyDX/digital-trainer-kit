@@ -21,6 +21,14 @@ import type {
 } from '../types/analog';
 import { AnalogComponentSvg } from './AnalogComponentGraphic';
 
+export interface BreadboardProbeItem {
+  kind: string;
+  node: string | null;
+  body: string;
+  accent: string;
+  label: string;
+}
+
 interface AnalogBreadboardProps {
   board: 1 | 2;
   placedComponents: PlacedAnalogComponent[];
@@ -30,18 +38,8 @@ interface AnalogBreadboardProps {
   dndDraggingDefId: string | null;
   dndGhost: { row: AnalogRow; startCol: number } | null;
   wireStart: string | null;
-  redProbe: string | null;
-  comProbe: string | null;
-  fgOutProbe: string | null;
-  fgGndProbe: string | null;
-  oscCh1Probe: string | null;
-  oscCh2Probe: string | null;
-  oscGndProbe: string | null;
-  psuCh1PosProbe: string | null;
-  psuCh1NegProbe: string | null;
-  psuCh2PosProbe: string | null;
-  psuCh2NegProbe: string | null;
-  ctrlHeld: boolean;
+  probes: BreadboardProbeItem[];
+  isWiringMode: boolean;
   movingPreview: {
     id: string;
     defId: string;
@@ -61,34 +59,8 @@ interface AnalogBreadboardProps {
   ) => void;
   onSelectComponent: (id: string) => void;
   onRemoveComponent: (id: string) => void;
-  onStartMoveProbe: (
-    probe:
-      | 'red'
-      | 'com'
-      | 'fg-out'
-      | 'fg-gnd'
-      | 'osc-ch1'
-      | 'osc-ch2'
-      | 'osc-gnd'
-      | 'psu-ch1-pos'
-      | 'psu-ch1-neg'
-      | 'psu-ch2-pos'
-      | 'psu-ch2-neg'
-  ) => void;
-  onDetachProbe: (
-    probe:
-      | 'red'
-      | 'com'
-      | 'fg-out'
-      | 'fg-gnd'
-      | 'osc-ch1'
-      | 'osc-ch2'
-      | 'osc-gnd'
-      | 'psu-ch1-pos'
-      | 'psu-ch1-neg'
-      | 'psu-ch2-pos'
-      | 'psu-ch2-neg'
-  ) => void;
+  onStartMoveProbe: (probeKind: string) => void;
+  onDetachProbe: (probeKind: string) => void;
 }
 
 export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
@@ -100,18 +72,8 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
   dndDraggingDefId,
   dndGhost,
   wireStart,
-  redProbe,
-  comProbe,
-  fgOutProbe,
-  fgGndProbe,
-  oscCh1Probe,
-  oscCh2Probe,
-  oscGndProbe,
-  psuCh1PosProbe,
-  psuCh1NegProbe,
-  psuCh2PosProbe,
-  psuCh2NegProbe,
-  ctrlHeld,
+  probes,
+  isWiringMode,
   movingPreview,
   onPlaceComponent,
   onStartMovePin,
@@ -391,9 +353,9 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
           return (
             <g
               key={comp.id}
-              pointerEvents={wireStart ? 'none' : undefined}
+              pointerEvents={isWiringMode ? 'none' : undefined}
             >
-              {/* Compact Ctrl+Drag Body Hit Area (only covers the component body, never adjacent rows) */}
+              {/* Body Drag Area (moves whole component) */}
               <g
                 onClick={(e) => {
                   if (placingDefId) return;
@@ -402,10 +364,8 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
                 }}
                 onMouseDown={(e) => {
                   if (e.button !== 0 || placingDefId) return;
-                  if (e.ctrlKey) {
-                    e.stopPropagation();
-                    onStartMoveComponent(comp, 0);
-                  }
+                  e.stopPropagation();
+                  onStartMoveComponent(comp, 0);
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -413,14 +373,10 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
                   onRemoveComponent(comp.id);
                 }}
                 style={{
-                  cursor: placingDefId
-                    ? 'crosshair'
-                    : ctrlHeld
-                      ? 'move'
-                      : 'pointer',
+                  cursor: placingDefId ? 'crosshair' : 'move',
                 }}
               >
-                <title>{`${def.name} • Drag any pin independently • Ctrl+Drag body to move • Right-click to remove`}</title>
+                <title>{`${def.name} • Drag body to move • Drag any pin independently • Right-click to remove`}</title>
                 <g transform={`translate(${bodyCx}, ${bodyCy}) rotate(${bodyAngle})`}>
                   <rect
                     x={-hitW / 2}
@@ -439,7 +395,7 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
                 />
               </g>
 
-              {/* Independent Draggable Pin Handles (do not block clicks on holes) */}
+              {/* Independent Draggable Pin Handles (ignored during wiring mode) */}
               {pts.map((pt, pinIdx) => {
                 const pinPos = comp.pins[pinIdx];
                 const pinNodeId = `bb${pinPos.board}:${pinPos.row}:${pinPos.col}`;
@@ -448,21 +404,17 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
                     key={`pin-handle-${comp.id}-${pinIdx}`}
                     data-pin-hole-id={pinNodeId}
                     onMouseDown={(e) => {
-                    if (e.button !== 0 || placingDefId) return;
-                    e.stopPropagation();
-                    if (e.ctrlKey) {
-                      onStartMoveComponent(comp, pinIdx);
-                    } else {
+                      if (e.button !== 0 || placingDefId) return;
+                      e.stopPropagation();
                       onStartMovePin(comp, pinIdx);
-                    }
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onRemoveComponent(comp.id);
-                  }}
-                  style={{ cursor: placingDefId ? 'crosshair' : ctrlHeld ? 'move' : 'grab' }}
-                >
+                    }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onRemoveComponent(comp.id);
+                    }}
+                    style={{ cursor: placingDefId ? 'crosshair' : 'grab' }}
+                  >
                   <circle cx={pt.x} cy={pt.y} r="5.2" fill="transparent" />
                   <circle
                     className="analog-pin-handle"
@@ -511,20 +463,8 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
             );
           })()}
 
-        {/* Stylized Multimeter, FG & Oscilloscope Test Probes (Draggable + Right-click to detach) */}
-        {[
-          { kind: 'red' as const, node: redProbe, body: '#dc2626', accent: '#f87171', label: 'DMM RED (+)' },
-          { kind: 'com' as const, node: comProbe, body: '#1f2937', accent: '#4b5563', label: 'DMM COM (−)' },
-          { kind: 'fg-out' as const, node: fgOutProbe, body: '#d97706', accent: '#fbbf24', label: 'FG OUT (+)' },
-          { kind: 'fg-gnd' as const, node: fgGndProbe, body: '#334155', accent: '#64748b', label: 'FG GND (−)' },
-          { kind: 'osc-ch1' as const, node: oscCh1Probe, body: '#ca8a04', accent: '#facc15', label: 'SCOPE CH1' },
-          { kind: 'osc-ch2' as const, node: oscCh2Probe, body: '#0284c7', accent: '#38bdf8', label: 'SCOPE CH2' },
-          { kind: 'osc-gnd' as const, node: oscGndProbe, body: '#334155', accent: '#64748b', label: 'SCOPE GND' },
-          { kind: 'psu-ch1-pos' as const, node: psuCh1PosProbe, body: '#dc2626', accent: '#fca5a5', label: 'PSU CH1 +' },
-          { kind: 'psu-ch1-neg' as const, node: psuCh1NegProbe, body: '#1e293b', accent: '#475569', label: 'PSU CH1 −' },
-          { kind: 'psu-ch2-pos' as const, node: psuCh2PosProbe, body: '#ea580c', accent: '#fdba74', label: 'PSU CH2 +' },
-          { kind: 'psu-ch2-neg' as const, node: psuCh2NegProbe, body: '#334155', accent: '#64748b', label: 'PSU CH2 −' },
-        ].map((probe) => {
+        {/* Stylized Multimeter, FG, PSU & Oscilloscope Test Probes (Draggable + Right-click to detach) */}
+        {probes.map((probe) => {
           if (!probe.node || !probe.node.startsWith(`bb${board}:`)) return null;
           const [, row, colStr] = probe.node.split(':');
           const pt = analogPinToXY({
@@ -547,7 +487,10 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
                 e.stopPropagation();
                 onDetachProbe(probe.kind);
               }}
-              style={{ cursor: 'grab' }}
+              style={{
+                cursor: 'grab',
+                pointerEvents: isWiringMode ? 'none' : undefined,
+              }}
             >
               <title>{`${probe.label} Probe (${row}${colStr}) • Drag to move • Right-click to detach`}</title>
               {/* Contact ring on hole */}

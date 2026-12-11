@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import '../styles/powerSupply.css';
 
 export interface PowerSupplyConfig {
@@ -26,35 +26,25 @@ export type PsuJackId =
 interface PowerSupplyInstrumentProps {
   isOpen: boolean;
   onClose: () => void;
-  onMove?: () => void;
   config: PowerSupplyConfig;
   onChange: (next: PowerSupplyConfig) => void;
   ch1LoadAmps: number;
   ch2LoadAmps: number;
-  wireStart: string | null;
-  onStartProbeWire: (jackId: PsuJackId) => void;
-  onClearProbes: () => void;
-}
-
-function formatHoleShort(nodeId: string | null): string {
-  if (!nodeId) return 'OPEN';
-  const [b, r, c] = nodeId.split(':');
-  return `${b.toUpperCase()} ${r}${c}`;
+  labelSuffix?: string;
+  initialPos?: { x: number; y: number };
 }
 
 export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
   isOpen,
   onClose,
-  onMove,
   config,
   onChange,
   ch1LoadAmps,
   ch2LoadAmps,
-  wireStart,
-  onStartProbeWire,
-  onClearProbes,
+  labelSuffix = '',
+  initialPos = { x: 140, y: 120 },
 }) => {
-  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 140, y: 120 });
+  const [pos, setPos] = useState<{ x: number; y: number }>(initialPos);
   const [knobDeg, setKnobDeg] = useState<{ volt: number; curr: number }>({
     volt: 0,
     curr: 0,
@@ -148,10 +138,6 @@ export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
     };
   }, []);
 
-  useLayoutEffect(() => {
-    onMove?.();
-  }, [pos, isOpen, onMove]);
-
   if (!isOpen) return null;
 
   const update = (patch: Partial<PowerSupplyConfig>) =>
@@ -181,10 +167,6 @@ export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
   const ch2Watts = liveActive ? config.ch2Volts * ch2DispA : 0;
   const ch1Watts = liveActive ? config.ch1Volts * ch1DispA : 0;
 
-  const hasAnyProbe = Boolean(
-    config.ch1PosHole || config.ch1NegHole || config.ch2PosHole || config.ch2NegHole
-  );
-
   return (
     <div
       className="psu-standalone"
@@ -209,7 +191,7 @@ export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
         <div className="dds-top-bar">
           <div className="dds-brand-group">
             <span className="dds-brand">UIT-TECH</span>
-            <span className="dds-model">SPS-3010CII</span>
+            <span className="dds-model">SPS-3010CII{labelSuffix ? ` ${labelSuffix}` : ''}</span>
           </div>
           <span className="dds-subtitle">DUAL DC POWER SUPPLY • 0-32V / 10A</span>
           <button
@@ -383,7 +365,7 @@ export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
           </div>
         </div>
 
-        {/* Bottom Power Rocker + Binding Posts */}
+        {/* Bottom Power Rocker + Status */}
         <div className="psu-terminal-strip">
           <button
             type="button"
@@ -394,68 +376,9 @@ export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
             <span>I</span>
             <span>O</span>
           </button>
-
-          <div className="psu-post-group">
-            <span className="psu-post-hdr">CH2 (0-32V)</span>
-            <div className="psu-post-pair">
-              <button
-                type="button"
-                data-node-id="psu:ch2_neg"
-                className={`psu-post-btn neg ${wireStart === 'psu:ch2_neg' ? 'armed' : ''}`}
-                onClick={() => onStartProbeWire('psu:ch2_neg')}
-                title={`CH2 (−): ${formatHoleShort(config.ch2NegHole)}`}
-              >
-                <span className="psu-post-cap black" data-probe-plug="psu:ch2_neg" />
-                <span className="psu-post-hole">{formatHoleShort(config.ch2NegHole)}</span>
-              </button>
-              <button
-                type="button"
-                data-node-id="psu:ch2_pos"
-                className={`psu-post-btn pos ${wireStart === 'psu:ch2_pos' ? 'armed' : ''}`}
-                onClick={() => onStartProbeWire('psu:ch2_pos')}
-                title={`CH2 (+): ${formatHoleShort(config.ch2PosHole)}`}
-              >
-                <span className="psu-post-cap red" data-probe-plug="psu:ch2_pos" />
-                <span className="psu-post-hole">{formatHoleShort(config.ch2PosHole)}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="psu-post-group">
-            <span className="psu-post-hdr">CH1 (0-32V)</span>
-            <div className="psu-post-pair">
-              <button
-                type="button"
-                data-node-id="psu:ch1_neg"
-                className={`psu-post-btn neg ${wireStart === 'psu:ch1_neg' ? 'armed' : ''}`}
-                onClick={() => onStartProbeWire('psu:ch1_neg')}
-                title={`CH1 (−): ${formatHoleShort(config.ch1NegHole)}`}
-              >
-                <span className="psu-post-cap black" data-probe-plug="psu:ch1_neg" />
-                <span className="psu-post-hole">{formatHoleShort(config.ch1NegHole)}</span>
-              </button>
-              <button
-                type="button"
-                data-node-id="psu:ch1_pos"
-                className={`psu-post-btn pos ${wireStart === 'psu:ch1_pos' ? 'armed' : ''}`}
-                onClick={() => onStartProbeWire('psu:ch1_pos')}
-                title={`CH1 (+): ${formatHoleShort(config.ch1PosHole)}`}
-              >
-                <span className="psu-post-cap red" data-probe-plug="psu:ch1_pos" />
-                <span className="psu-post-hole">{formatHoleShort(config.ch1PosHole)}</span>
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="dmm-clr-probes psu-detach-btn"
-            onClick={onClearProbes}
-            disabled={!hasAnyProbe}
-            title="Detach all DC Power Supply leads"
-          >
-            DETACH
-          </button>
+          <span className="psu-post-hdr">
+            CH1 &amp; CH2 TERMINALS ON TRAINER DOCK • 0–32V / 10A MAX
+          </span>
         </div>
       </div>
     </div>

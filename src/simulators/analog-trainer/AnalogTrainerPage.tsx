@@ -10,16 +10,19 @@ import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core'
 import { WireLayer } from '../ic-trainer/components/WireLayer';
 import type { JumperWire } from '../ic-trainer/types/trainer';
 import { AnalogBreadboard } from './components/AnalogBreadboard';
+import type { BreadboardProbeItem } from './components/AnalogBreadboard';
 import { AnalogComponentDragPreview } from './components/AnalogComponentGraphic';
 import { AnalogComponentTray } from './components/AnalogComponentTray';
 import type { AnalogTrayFilter } from './components/AnalogComponentTray';
 import { FunctionGeneratorInstrument } from './components/FunctionGeneratorInstrument';
 import type { FunctionGeneratorConfig } from './components/FunctionGeneratorInstrument';
+import { InstrumentDock } from './components/InstrumentDock';
 import { MultimeterInstrument } from './components/MultimeterInstrument';
 import { OscilloscopeInstrument } from './components/OscilloscopeInstrument';
 import { PowerSupplyInstrument } from './components/PowerSupplyInstrument';
 import type { PowerSupplyConfig } from './components/PowerSupplyInstrument';
 import { ProbeCableOverlay } from './components/ProbeCableOverlay';
+import type { ProbeCableSpec } from './components/ProbeCableOverlay';
 import {
   ANALOG_BB_COLS,
   ANALOG_RAIL_COLS,
@@ -79,7 +82,6 @@ export function AnalogTrainerPage() {
   const [wireColor, setWireColor] = useState<string>('#3b82f6');
   const [wireStart, setWireStart] = useState<string | null>(null);
   const [shiftHeld, setShiftHeld] = useState<boolean>(false);
-  const [ctrlHeld, setCtrlHeld] = useState<boolean>(false);
   const [rearrangingWire, setRearrangingWire] = useState<JumperWire | null>(null);
   const wireDragJustStartedRef = useRef<boolean>(false);
 
@@ -93,30 +95,23 @@ export function AnalogTrainerPage() {
   } | null>(null);
   const [filter, setFilter] = useState<AnalogTrayFilter>('ALL');
 
-  // Standalone Multimeter State
+  // Standalone Multimeter #1 (Right Bank) & #2 (Left Bank)
   const [dmmOpen, setDmmOpen] = useState<boolean>(false);
   const [dmmMode, setDmmMode] = useState<MultimeterMode>('OHM');
   const [dmmSubMode, setDmmSubMode] = useState<MultimeterSubMode>('PRIMARY');
   const [redProbe, setRedProbe] = useState<string | null>(null);
   const [comProbe, setComProbe] = useState<string | null>(null);
-  const [probeMoveTick, setProbeMoveTick] = useState<number>(0);
-  const [movingProbe, setMovingProbe] = useState<
-    | 'red'
-    | 'com'
-    | 'fg-out'
-    | 'fg-gnd'
-    | 'osc-ch1'
-    | 'osc-ch2'
-    | 'osc-gnd'
-    | 'psu-ch1-pos'
-    | 'psu-ch1-neg'
-    | 'psu-ch2-pos'
-    | 'psu-ch2-neg'
-    | null
-  >(null);
+
+  const [dmm2Open, setDmm2Open] = useState<boolean>(false);
+  const [dmm2Mode, setDmm2Mode] = useState<MultimeterMode>('VOLT');
+  const [dmm2SubMode, setDmm2SubMode] = useState<MultimeterSubMode>('PRIMARY');
+  const [red2Probe, setRed2Probe] = useState<string | null>(null);
+  const [com2Probe, setCom2Probe] = useState<string | null>(null);
+
+  const [movingProbe, setMovingProbe] = useState<string | null>(null);
   const justDraggedRef = useRef<boolean>(false);
 
-  // Floating Function Generator State
+  // Function Generator #1 & #2
   const [fgOpen, setFgOpen] = useState<boolean>(false);
   const [fgConfig, setFgConfig] = useState<FunctionGeneratorConfig>({
     outputOn: true,
@@ -131,7 +126,21 @@ export function AnalogTrainerPage() {
     gndHole: null,
   });
 
-  // Standalone Oscilloscope State
+  const [fg2Open, setFg2Open] = useState<boolean>(false);
+  const [fg2Config, setFg2Config] = useState<FunctionGeneratorConfig>({
+    outputOn: true,
+    waveform: 'SQUARE',
+    frequencyHz: 1000,
+    amplitudeVpp: 5.0,
+    dcOffsetV: 0,
+    dutyPercent: 50,
+    load50Ohm: false,
+    sweepOn: false,
+    outHole: null,
+    gndHole: null,
+  });
+
+  // Oscilloscope #1 & #2
   const [oscOpen, setOscOpen] = useState<boolean>(false);
   const [scopeConfig, setScopeConfig] = useState<ScopeConfig>({
     running: true,
@@ -139,13 +148,13 @@ export function AnalogTrainerPage() {
     triggerSource: 'CH1',
     triggerLevelV: 0,
     triggerEdge: 'RISING',
-    gndHole: null,
     ch1: {
       enabled: true,
       voltsPerDiv: 2,
       offsetDiv: 0,
       coupling: 'DC',
       probeHole: null,
+      gndHole: null,
     },
     ch2: {
       enabled: true,
@@ -153,12 +162,55 @@ export function AnalogTrainerPage() {
       offsetDiv: 0,
       coupling: 'DC',
       probeHole: null,
+      gndHole: null,
     },
   });
 
-  // Standalone DC Power Supply State (SPS-3010CII)
+  const [osc2Open, setOsc2Open] = useState<boolean>(false);
+  const [scope2Config, setScope2Config] = useState<ScopeConfig>({
+    running: true,
+    timePerDivSec: 250e-6,
+    triggerSource: 'CH1',
+    triggerLevelV: 0,
+    triggerEdge: 'RISING',
+    ch1: {
+      enabled: true,
+      voltsPerDiv: 2,
+      offsetDiv: 0,
+      coupling: 'DC',
+      probeHole: null,
+      gndHole: null,
+    },
+    ch2: {
+      enabled: true,
+      voltsPerDiv: 2,
+      offsetDiv: 0,
+      coupling: 'DC',
+      probeHole: null,
+      gndHole: null,
+    },
+  });
+
+  // DC Power Supply #1 & #2
   const [psuOpen, setPsuOpen] = useState<boolean>(false);
   const [psuConfig, setPsuConfig] = useState<PowerSupplyConfig>({
+    powerOn: true,
+    outputOn: true,
+    activeChannel: 'CH1',
+    trackingMode: 'INDEP',
+    ocpEnabled: false,
+    ch1Volts: 5.0,
+    ch1CurrentLimit: 2.0,
+    ch2Volts: 12.0,
+    ch2CurrentLimit: 2.0,
+    ch1PosHole: null,
+    ch1NegHole: null,
+    ch2PosHole: null,
+    ch2NegHole: null,
+  });
+
+  const [psu2Open, setPsu2Open] = useState<boolean>(false);
+  const [psu2Config, setPsu2Config] = useState<PowerSupplyConfig>({
     powerOn: true,
     outputOn: true,
     activeChannel: 'CH1',
@@ -207,7 +259,6 @@ export function AnalogTrainerPage() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Shift') setShiftHeld(true);
-      if (e.key === 'Control') setCtrlHeld(true);
       if (e.key === 'Escape') {
         if (rearrangingWire) {
           setWires((prev) => [...prev, rearrangingWire]);
@@ -228,11 +279,9 @@ export function AnalogTrainerPage() {
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'Shift') setShiftHeld(false);
-      if (e.key === 'Control') setCtrlHeld(false);
     };
     const onBlur = () => {
       setShiftHeld(false);
-      setCtrlHeld(false);
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -341,6 +390,93 @@ export function AnalogTrainerPage() {
     return () => window.removeEventListener('pointerup', onPointerUp);
   }, [rearrangingWire, wireStart, addWire]);
 
+  const assignProbeHole = useCallback((jackId: string, hole: string | null) => {
+    switch (jackId) {
+      case 'dmm:red':
+        setRedProbe(hole);
+        break;
+      case 'dmm:com':
+        setComProbe(hole);
+        break;
+      case 'dmm2:red':
+        setRed2Probe(hole);
+        break;
+      case 'dmm2:com':
+        setCom2Probe(hole);
+        break;
+      case 'fg:out':
+        setFgConfig((p) => ({ ...p, outHole: hole }));
+        break;
+      case 'fg:gnd':
+        setFgConfig((p) => ({ ...p, gndHole: hole }));
+        break;
+      case 'fg2:out':
+        setFg2Config((p) => ({ ...p, outHole: hole }));
+        break;
+      case 'fg2:gnd':
+        setFg2Config((p) => ({ ...p, gndHole: hole }));
+        break;
+      case 'osc:ch1':
+        setScopeConfig((p) => ({ ...p, ch1: { ...p.ch1, probeHole: hole } }));
+        break;
+      case 'osc:ch1_gnd':
+        setScopeConfig((p) => ({ ...p, ch1: { ...p.ch1, gndHole: hole } }));
+        break;
+      case 'osc:ch2':
+        setScopeConfig((p) => ({ ...p, ch2: { ...p.ch2, probeHole: hole } }));
+        break;
+      case 'osc:ch2_gnd':
+        setScopeConfig((p) => ({ ...p, ch2: { ...p.ch2, gndHole: hole } }));
+        break;
+      case 'osc2:ch1':
+        setScope2Config((p) => ({ ...p, ch1: { ...p.ch1, probeHole: hole } }));
+        break;
+      case 'osc2:ch1_gnd':
+        setScope2Config((p) => ({ ...p, ch1: { ...p.ch1, gndHole: hole } }));
+        break;
+      case 'osc2:ch2':
+        setScope2Config((p) => ({ ...p, ch2: { ...p.ch2, probeHole: hole } }));
+        break;
+      case 'osc2:ch2_gnd':
+        setScope2Config((p) => ({ ...p, ch2: { ...p.ch2, gndHole: hole } }));
+        break;
+      case 'psu:ch1_pos':
+        setPsuConfig((p) => ({ ...p, ch1PosHole: hole }));
+        break;
+      case 'psu:ch1_neg':
+        setPsuConfig((p) => ({ ...p, ch1NegHole: hole }));
+        break;
+      case 'psu:ch2_pos':
+        setPsuConfig((p) => ({ ...p, ch2PosHole: hole }));
+        break;
+      case 'psu:ch2_neg':
+        setPsuConfig((p) => ({ ...p, ch2NegHole: hole }));
+        break;
+      case 'psu2:ch1_pos':
+        setPsu2Config((p) => ({ ...p, ch1PosHole: hole }));
+        break;
+      case 'psu2:ch1_neg':
+        setPsu2Config((p) => ({ ...p, ch1NegHole: hole }));
+        break;
+      case 'psu2:ch2_pos':
+        setPsu2Config((p) => ({ ...p, ch2PosHole: hole }));
+        break;
+      case 'psu2:ch2_neg':
+        setPsu2Config((p) => ({ ...p, ch2NegHole: hole }));
+        break;
+    }
+  }, []);
+
+  const isInstrumentJack = (id: string) =>
+    id.startsWith('dmm:') ||
+    id.startsWith('dmm2:') ||
+    id.startsWith('fg:') ||
+    id.startsWith('fg2:') ||
+    id.startsWith('osc:') ||
+    id.startsWith('osc2:') ||
+    id.startsWith('psu:') ||
+    id.startsWith('psu2:');
+
   const handleBenchClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (placingDefId) return;
@@ -366,47 +502,15 @@ export function AnalogTrainerPage() {
       if (!wireStart) {
         setWireStart(nodeId);
       } else {
-        if (wireStart === 'dmm:red' && nodeId.startsWith('bb')) {
-          setRedProbe(nodeId);
-        } else if (wireStart === 'dmm:com' && nodeId.startsWith('bb')) {
-          setComProbe(nodeId);
-        } else if (wireStart === 'fg:out' && nodeId.startsWith('bb')) {
-          setFgConfig((prev) => ({ ...prev, outHole: nodeId }));
-        } else if (wireStart === 'fg:gnd' && nodeId.startsWith('bb')) {
-          setFgConfig((prev) => ({ ...prev, gndHole: nodeId }));
-        } else if (wireStart === 'osc:ch1' && nodeId.startsWith('bb')) {
-          setScopeConfig((prev) => ({
-            ...prev,
-            ch1: { ...prev.ch1, probeHole: nodeId },
-          }));
-        } else if (wireStart === 'osc:ch2' && nodeId.startsWith('bb')) {
-          setScopeConfig((prev) => ({
-            ...prev,
-            ch2: { ...prev.ch2, probeHole: nodeId },
-          }));
-        } else if (wireStart === 'osc:gnd' && nodeId.startsWith('bb')) {
-          setScopeConfig((prev) => ({ ...prev, gndHole: nodeId }));
-        } else if (wireStart === 'psu:ch1_pos' && nodeId.startsWith('bb')) {
-          setPsuConfig((prev) => ({ ...prev, ch1PosHole: nodeId }));
-        } else if (wireStart === 'psu:ch1_neg' && nodeId.startsWith('bb')) {
-          setPsuConfig((prev) => ({ ...prev, ch1NegHole: nodeId }));
-        } else if (wireStart === 'psu:ch2_pos' && nodeId.startsWith('bb')) {
-          setPsuConfig((prev) => ({ ...prev, ch2PosHole: nodeId }));
-        } else if (wireStart === 'psu:ch2_neg' && nodeId.startsWith('bb')) {
-          setPsuConfig((prev) => ({ ...prev, ch2NegHole: nodeId }));
-        } else if (
-          wireStart !== nodeId &&
-          !nodeId.startsWith('dmm:') &&
-          !nodeId.startsWith('fg:') &&
-          !nodeId.startsWith('osc:') &&
-          !nodeId.startsWith('psu:')
-        ) {
+        if (isInstrumentJack(wireStart) && nodeId.startsWith('bb')) {
+          assignProbeHole(wireStart, nodeId);
+        } else if (wireStart !== nodeId && !isInstrumentJack(nodeId)) {
           addWire(wireStart, nodeId);
         }
         setWireStart(null);
       }
     },
-    [placingDefId, rearrangingWire, wireStart, addWire]
+    [placingDefId, rearrangingWire, wireStart, addWire, assignProbeHole]
   );
 
   const handlePlaceComponent = useCallback(
@@ -592,36 +696,7 @@ export function AnalogTrainerPage() {
         targetBoard
       );
       const nextNode = `bb${pin.board}:${pin.row}:${pin.col}`;
-      if (movingProbe === 'red') {
-        setRedProbe(nextNode);
-      } else if (movingProbe === 'com') {
-        setComProbe(nextNode);
-      } else if (movingProbe === 'fg-out') {
-        setFgConfig((prev) => ({ ...prev, outHole: nextNode }));
-      } else if (movingProbe === 'fg-gnd') {
-        setFgConfig((prev) => ({ ...prev, gndHole: nextNode }));
-      } else if (movingProbe === 'osc-ch1') {
-        setScopeConfig((prev) => ({
-          ...prev,
-          ch1: { ...prev.ch1, probeHole: nextNode },
-        }));
-      } else if (movingProbe === 'osc-ch2') {
-        setScopeConfig((prev) => ({
-          ...prev,
-          ch2: { ...prev.ch2, probeHole: nextNode },
-        }));
-      } else if (movingProbe === 'osc-gnd') {
-        setScopeConfig((prev) => ({ ...prev, gndHole: nextNode }));
-      } else if (movingProbe === 'psu-ch1-pos') {
-        setPsuConfig((prev) => ({ ...prev, ch1PosHole: nextNode }));
-      } else if (movingProbe === 'psu-ch1-neg') {
-        setPsuConfig((prev) => ({ ...prev, ch1NegHole: nextNode }));
-      } else if (movingProbe === 'psu-ch2-pos') {
-        setPsuConfig((prev) => ({ ...prev, ch2PosHole: nextNode }));
-      } else {
-        setPsuConfig((prev) => ({ ...prev, ch2NegHole: nextNode }));
-      }
-      setProbeMoveTick((t) => t + 1);
+      assignProbeHole(movingProbe, nextNode);
     };
 
     const onMouseUp = () => {
@@ -638,7 +713,7 @@ export function AnalogTrainerPage() {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
     };
-  }, [movingProbe]);
+  }, [movingProbe, assignProbeHole]);
 
   const handleDragStart = (event: DragStartEvent) => {
     const defId = event.active.data.current?.defId as string | undefined;
@@ -715,62 +790,155 @@ export function AnalogTrainerPage() {
     components: placedComponents,
     wires,
     fg: fgConfig,
+    fg2: fg2Config,
     psu: psuConfig,
+    psu2: psu2Config,
     dmmMode,
     dmmSubMode,
     redProbe,
     comProbe,
+    dmm2Mode,
+    dmm2SubMode,
+    red2Probe,
+    com2Probe,
   });
   const dmmReading = dcSolution.dmmReading;
+  const dmm2Reading = dcSolution.dmm2Reading;
 
-  const handleDmmMove = useCallback(() => {
-    setProbeMoveTick((t) => t + 1);
-  }, []);
+  const handleStartJackWire = useCallback(
+    (jackId: string) => {
+      setPlacingDefId(null);
+      setWireStart((prev) => {
+        if (prev && prev.startsWith('bb')) {
+          assignProbeHole(jackId, prev);
+          return null;
+        }
+        return prev === jackId ? null : jackId;
+      });
+    },
+    [assignProbeHole]
+  );
 
-  type ProbeKind =
-    | 'red'
-    | 'com'
-    | 'fg-out'
-    | 'fg-gnd'
-    | 'osc-ch1'
-    | 'osc-ch2'
-    | 'osc-gnd'
-    | 'psu-ch1-pos'
-    | 'psu-ch1-neg'
-    | 'psu-ch2-pos'
-    | 'psu-ch2-neg';
-
-  const handleStartMoveProbe = useCallback((p: ProbeKind) => {
+  const handleStartMoveProbe = useCallback((p: string) => {
     setMovingProbe(p);
   }, []);
 
-  const handleDetachProbe = useCallback((p: ProbeKind) => {
-    if (p === 'red') setRedProbe(null);
-    else if (p === 'com') setComProbe(null);
-    else if (p === 'fg-out')
-      setFgConfig((prev) => ({ ...prev, outHole: null }));
-    else if (p === 'fg-gnd')
-      setFgConfig((prev) => ({ ...prev, gndHole: null }));
-    else if (p === 'osc-ch1')
-      setScopeConfig((prev) => ({
-        ...prev,
-        ch1: { ...prev.ch1, probeHole: null },
-      }));
-    else if (p === 'osc-ch2')
-      setScopeConfig((prev) => ({
-        ...prev,
-        ch2: { ...prev.ch2, probeHole: null },
-      }));
-    else if (p === 'osc-gnd')
-      setScopeConfig((prev) => ({ ...prev, gndHole: null }));
-    else if (p === 'psu-ch1-pos')
-      setPsuConfig((prev) => ({ ...prev, ch1PosHole: null }));
-    else if (p === 'psu-ch1-neg')
-      setPsuConfig((prev) => ({ ...prev, ch1NegHole: null }));
-    else if (p === 'psu-ch2-pos')
-      setPsuConfig((prev) => ({ ...prev, ch2PosHole: null }));
-    else setPsuConfig((prev) => ({ ...prev, ch2NegHole: null }));
-  }, []);
+  const handleDetachProbe = useCallback(
+    (p: string) => {
+      assignProbeHole(p, null);
+    },
+    [assignProbeHole]
+  );
+
+  const boardProbes: BreadboardProbeItem[] = useMemo(
+    () => [
+      { kind: 'dmm:red', node: redProbe, body: '#dc2626', accent: '#f87171', label: 'DMM1 RED (+)' },
+      { kind: 'dmm:com', node: comProbe, body: '#1f2937', accent: '#4b5563', label: 'DMM1 COM (−)' },
+      { kind: 'fg:out', node: fgConfig.outHole, body: '#d97706', accent: '#fbbf24', label: 'FG1 OUT (+)' },
+      { kind: 'fg:gnd', node: fgConfig.gndHole, body: '#334155', accent: '#64748b', label: 'FG1 GND (−)' },
+      { kind: 'osc:ch1', node: scopeConfig.ch1.probeHole, body: '#ca8a04', accent: '#facc15', label: 'DSO1 CH1+' },
+      { kind: 'osc:ch1_gnd', node: scopeConfig.ch1.gndHole ?? null, body: '#334155', accent: '#64748b', label: 'DSO1 CH1−' },
+      { kind: 'osc:ch2', node: scopeConfig.ch2.probeHole, body: '#0284c7', accent: '#38bdf8', label: 'DSO1 CH2+' },
+      { kind: 'osc:ch2_gnd', node: scopeConfig.ch2.gndHole ?? null, body: '#334155', accent: '#64748b', label: 'DSO1 CH2−' },
+      { kind: 'psu:ch1_pos', node: psuConfig.ch1PosHole, body: '#dc2626', accent: '#fca5a5', label: 'PSU1 CH1 +' },
+      { kind: 'psu:ch1_neg', node: psuConfig.ch1NegHole, body: '#1e293b', accent: '#475569', label: 'PSU1 CH1 −' },
+      { kind: 'psu:ch2_pos', node: psuConfig.ch2PosHole, body: '#ea580c', accent: '#fdba74', label: 'PSU1 CH2 +' },
+      { kind: 'psu:ch2_neg', node: psuConfig.ch2NegHole, body: '#334155', accent: '#64748b', label: 'PSU1 CH2 −' },
+      { kind: 'dmm2:red', node: red2Probe, body: '#dc2626', accent: '#f87171', label: 'DMM2 RED (+)' },
+      { kind: 'dmm2:com', node: com2Probe, body: '#1f2937', accent: '#4b5563', label: 'DMM2 COM (−)' },
+      { kind: 'fg2:out', node: fg2Config.outHole, body: '#d97706', accent: '#fbbf24', label: 'FG2 OUT (+)' },
+      { kind: 'fg2:gnd', node: fg2Config.gndHole, body: '#334155', accent: '#64748b', label: 'FG2 GND (−)' },
+      { kind: 'osc2:ch1', node: scope2Config.ch1.probeHole, body: '#ca8a04', accent: '#facc15', label: 'DSO2 CH1+' },
+      { kind: 'osc2:ch1_gnd', node: scope2Config.ch1.gndHole ?? null, body: '#334155', accent: '#64748b', label: 'DSO2 CH1−' },
+      { kind: 'osc2:ch2', node: scope2Config.ch2.probeHole, body: '#0284c7', accent: '#38bdf8', label: 'DSO2 CH2+' },
+      { kind: 'osc2:ch2_gnd', node: scope2Config.ch2.gndHole ?? null, body: '#334155', accent: '#64748b', label: 'DSO2 CH2−' },
+      { kind: 'psu2:ch1_pos', node: psu2Config.ch1PosHole, body: '#dc2626', accent: '#fca5a5', label: 'PSU2 CH1 +' },
+      { kind: 'psu2:ch1_neg', node: psu2Config.ch1NegHole, body: '#1e293b', accent: '#475569', label: 'PSU2 CH1 −' },
+      { kind: 'psu2:ch2_pos', node: psu2Config.ch2PosHole, body: '#ea580c', accent: '#fdba74', label: 'PSU2 CH2 +' },
+      { kind: 'psu2:ch2_neg', node: psu2Config.ch2NegHole, body: '#334155', accent: '#64748b', label: 'PSU2 CH2 −' },
+    ],
+    [
+      redProbe,
+      comProbe,
+      fgConfig.outHole,
+      fgConfig.gndHole,
+      scopeConfig.ch1.probeHole,
+      scopeConfig.ch1.gndHole,
+      scopeConfig.ch2.probeHole,
+      scopeConfig.ch2.gndHole,
+      psuConfig.ch1PosHole,
+      psuConfig.ch1NegHole,
+      psuConfig.ch2PosHole,
+      psuConfig.ch2NegHole,
+      red2Probe,
+      com2Probe,
+      fg2Config.outHole,
+      fg2Config.gndHole,
+      scope2Config.ch1.probeHole,
+      scope2Config.ch1.gndHole,
+      scope2Config.ch2.probeHole,
+      scope2Config.ch2.gndHole,
+      psu2Config.ch1PosHole,
+      psu2Config.ch1NegHole,
+      psu2Config.ch2PosHole,
+      psu2Config.ch2NegHole,
+    ]
+  );
+
+  const probeCables: ProbeCableSpec[] = useMemo(
+    () => [
+      { id: 'dmm1-red', plugId: 'dmm:red', targetHole: redProbe, color: '#dc2626' },
+      { id: 'dmm1-com', plugId: 'dmm:com', targetHole: comProbe, color: '#1f2937' },
+      { id: 'fg1-out', plugId: 'fg:out', targetHole: fgConfig.outHole, color: '#d97706' },
+      { id: 'fg1-gnd', plugId: 'fg:gnd', targetHole: fgConfig.gndHole, color: '#334155' },
+      { id: 'osc1-ch1', plugId: 'osc:ch1', targetHole: scopeConfig.ch1.probeHole, color: '#eab308' },
+      { id: 'osc1-ch1g', plugId: 'osc:ch1_gnd', targetHole: scopeConfig.ch1.gndHole ?? null, color: '#334155' },
+      { id: 'osc1-ch2', plugId: 'osc:ch2', targetHole: scopeConfig.ch2.probeHole, color: '#0ea5e9' },
+      { id: 'osc1-ch2g', plugId: 'osc:ch2_gnd', targetHole: scopeConfig.ch2.gndHole ?? null, color: '#334155' },
+      { id: 'psu1-c1p', plugId: 'psu:ch1_pos', targetHole: psuConfig.ch1PosHole, color: '#ef4444' },
+      { id: 'psu1-c1n', plugId: 'psu:ch1_neg', targetHole: psuConfig.ch1NegHole, color: '#1f2937' },
+      { id: 'psu1-c2p', plugId: 'psu:ch2_pos', targetHole: psuConfig.ch2PosHole, color: '#f97316' },
+      { id: 'psu1-c2n', plugId: 'psu:ch2_neg', targetHole: psuConfig.ch2NegHole, color: '#334155' },
+      { id: 'dmm2-red', plugId: 'dmm2:red', targetHole: red2Probe, color: '#dc2626' },
+      { id: 'dmm2-com', plugId: 'dmm2:com', targetHole: com2Probe, color: '#1f2937' },
+      { id: 'fg2-out', plugId: 'fg2:out', targetHole: fg2Config.outHole, color: '#d97706' },
+      { id: 'fg2-gnd', plugId: 'fg2:gnd', targetHole: fg2Config.gndHole, color: '#334155' },
+      { id: 'osc2-ch1', plugId: 'osc2:ch1', targetHole: scope2Config.ch1.probeHole, color: '#eab308' },
+      { id: 'osc2-ch1g', plugId: 'osc2:ch1_gnd', targetHole: scope2Config.ch1.gndHole ?? null, color: '#334155' },
+      { id: 'osc2-ch2', plugId: 'osc2:ch2', targetHole: scope2Config.ch2.probeHole, color: '#0ea5e9' },
+      { id: 'osc2-ch2g', plugId: 'osc2:ch2_gnd', targetHole: scope2Config.ch2.gndHole ?? null, color: '#334155' },
+      { id: 'psu2-c1p', plugId: 'psu2:ch1_pos', targetHole: psu2Config.ch1PosHole, color: '#ef4444' },
+      { id: 'psu2-c1n', plugId: 'psu2:ch1_neg', targetHole: psu2Config.ch1NegHole, color: '#1f2937' },
+      { id: 'psu2-c2p', plugId: 'psu2:ch2_pos', targetHole: psu2Config.ch2PosHole, color: '#f97316' },
+      { id: 'psu2-c2n', plugId: 'psu2:ch2_neg', targetHole: psu2Config.ch2NegHole, color: '#334155' },
+    ],
+    [
+      redProbe,
+      comProbe,
+      fgConfig.outHole,
+      fgConfig.gndHole,
+      scopeConfig.ch1.probeHole,
+      scopeConfig.ch1.gndHole,
+      scopeConfig.ch2.probeHole,
+      scopeConfig.ch2.gndHole,
+      psuConfig.ch1PosHole,
+      psuConfig.ch1NegHole,
+      psuConfig.ch2PosHole,
+      psuConfig.ch2NegHole,
+      red2Probe,
+      com2Probe,
+      fg2Config.outHole,
+      fg2Config.gndHole,
+      scope2Config.ch1.probeHole,
+      scope2Config.ch1.gndHole,
+      scope2Config.ch2.probeHole,
+      scope2Config.ch2.gndHole,
+      psu2Config.ch1PosHole,
+      psu2Config.ch1NegHole,
+      psu2Config.ch2PosHole,
+      psu2Config.ch2NegHole,
+    ]
+  );
 
   const movingPreview = useMemo(
     () =>
@@ -847,6 +1015,55 @@ export function AnalogTrainerPage() {
           </div>
 
           <div className="analog-workspace-row">
+            {/* Left-Side Bench Instruments Cluster (Bank 2) */}
+            <InstrumentDock
+              side="left"
+              bankTag="BANK 2"
+              prefix="2"
+              wireStart={wireStart}
+              onStartJackWire={handleStartJackWire}
+              psuOpen={psu2Open}
+              onTogglePsu={() => setPsu2Open((o) => !o)}
+              psuConfig={psu2Config}
+              onClearPsu={() => {
+                setPsu2Config((p) => ({
+                  ...p,
+                  ch1PosHole: null,
+                  ch1NegHole: null,
+                  ch2PosHole: null,
+                  ch2NegHole: null,
+                }));
+                if (wireStart?.startsWith('psu2:')) setWireStart(null);
+              }}
+              dmmOpen={dmm2Open}
+              onToggleDmm={() => setDmm2Open((o) => !o)}
+              redProbe={red2Probe}
+              comProbe={com2Probe}
+              onClearDmm={() => {
+                setRed2Probe(null);
+                setCom2Probe(null);
+                if (wireStart?.startsWith('dmm2:')) setWireStart(null);
+              }}
+              fgOpen={fg2Open}
+              onToggleFg={() => setFg2Open((o) => !o)}
+              fgConfig={fg2Config}
+              onClearFg={() => {
+                setFg2Config((p) => ({ ...p, outHole: null, gndHole: null }));
+                if (wireStart?.startsWith('fg2:')) setWireStart(null);
+              }}
+              oscOpen={osc2Open}
+              onToggleOsc={() => setOsc2Open((o) => !o)}
+              scopeConfig={scope2Config}
+              onClearOsc={() => {
+                setScope2Config((p) => ({
+                  ...p,
+                  ch1: { ...p.ch1, probeHole: null, gndHole: null },
+                  ch2: { ...p.ch2, probeHole: null, gndHole: null },
+                }));
+                if (wireStart?.startsWith('osc2:')) setWireStart(null);
+              }}
+            />
+
             <div className="analog-boards-bay">
               <AnalogBreadboard
                 board={1}
@@ -857,18 +1074,8 @@ export function AnalogTrainerPage() {
                 dndDraggingDefId={dndDraggingDefId}
                 dndGhost={dndGhost && dndGhost.board === 1 ? dndGhost : null}
                 wireStart={wireStart}
-                redProbe={redProbe}
-                comProbe={comProbe}
-                fgOutProbe={fgConfig.outHole}
-                fgGndProbe={fgConfig.gndHole}
-                oscCh1Probe={scopeConfig.ch1.probeHole}
-                oscCh2Probe={scopeConfig.ch2.probeHole}
-                oscGndProbe={scopeConfig.gndHole}
-                psuCh1PosProbe={psuConfig.ch1PosHole}
-                psuCh1NegProbe={psuConfig.ch1NegHole}
-                psuCh2PosProbe={psuConfig.ch2PosHole}
-                psuCh2NegProbe={psuConfig.ch2NegHole}
-                ctrlHeld={ctrlHeld}
+                probes={boardProbes}
+                isWiringMode={shiftHeld || wireStart !== null}
                 movingPreview={movingPreview}
                 onPlaceComponent={handlePlaceComponent}
                 onStartMovePin={handleStartMovePin}
@@ -887,18 +1094,8 @@ export function AnalogTrainerPage() {
                 dndDraggingDefId={dndDraggingDefId}
                 dndGhost={dndGhost && dndGhost.board === 2 ? dndGhost : null}
                 wireStart={wireStart}
-                redProbe={redProbe}
-                comProbe={comProbe}
-                fgOutProbe={fgConfig.outHole}
-                fgGndProbe={fgConfig.gndHole}
-                oscCh1Probe={scopeConfig.ch1.probeHole}
-                oscCh2Probe={scopeConfig.ch2.probeHole}
-                oscGndProbe={scopeConfig.gndHole}
-                psuCh1PosProbe={psuConfig.ch1PosHole}
-                psuCh1NegProbe={psuConfig.ch1NegHole}
-                psuCh2PosProbe={psuConfig.ch2PosHole}
-                psuCh2NegProbe={psuConfig.ch2NegHole}
-                ctrlHeld={ctrlHeld}
+                probes={boardProbes}
+                isWiringMode={shiftHeld || wireStart !== null}
                 movingPreview={movingPreview}
                 onPlaceComponent={handlePlaceComponent}
                 onStartMovePin={handleStartMovePin}
@@ -910,65 +1107,54 @@ export function AnalogTrainerPage() {
               />
             </div>
 
-            {/* Right-Side Bench Instruments Toggle Panel */}
-            <aside
-              className="analog-instruments-dock"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <span className="analog-dock-title">INSTRUMENTS</span>
-
-              <button
-                type="button"
-                className={`analog-dock-btn ${psuOpen ? 'active' : ''}`}
-                onClick={() => setPsuOpen((o) => !o)}
-                title="Toggle DC Power Supply (SPS-3010CII)"
-              >
-                <span className={`analog-dock-led ${psuOpen ? 'on' : ''}`} />
-                <span className="analog-dock-text">
-                  <strong>DC POWER</strong>
-                  <small>SPS-3010CII</small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`analog-dock-btn ${dmmOpen ? 'active' : ''}`}
-                onClick={() => setDmmOpen((o) => !o)}
-                title="Toggle Digital Multimeter (DMM-350)"
-              >
-                <span className={`analog-dock-led ${dmmOpen ? 'on' : ''}`} />
-                <span className="analog-dock-text">
-                  <strong>MULTIMETER</strong>
-                  <small>DMM-350</small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`analog-dock-btn ${fgOpen ? 'active' : ''}`}
-                onClick={() => setFgOpen((o) => !o)}
-                title="Toggle Function Generator (DDS-1005)"
-              >
-                <span className={`analog-dock-led ${fgOpen ? 'on' : ''}`} />
-                <span className="analog-dock-text">
-                  <strong>FUNC GEN</strong>
-                  <small>DDS-1005</small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                className={`analog-dock-btn ${oscOpen ? 'active' : ''}`}
-                onClick={() => setOscOpen((o) => !o)}
-                title="Toggle Digital Oscilloscope (DSO-2100)"
-              >
-                <span className={`analog-dock-led ${oscOpen ? 'on' : ''}`} />
-                <span className="analog-dock-text">
-                  <strong>OSCILLOSCOPE</strong>
-                  <small>DSO-2100</small>
-                </span>
-              </button>
-            </aside>
+            {/* Right-Side Bench Instruments Cluster (Bank 1) */}
+            <InstrumentDock
+              side="right"
+              bankTag="BANK 1"
+              prefix=""
+              wireStart={wireStart}
+              onStartJackWire={handleStartJackWire}
+              psuOpen={psuOpen}
+              onTogglePsu={() => setPsuOpen((o) => !o)}
+              psuConfig={psuConfig}
+              onClearPsu={() => {
+                setPsuConfig((p) => ({
+                  ...p,
+                  ch1PosHole: null,
+                  ch1NegHole: null,
+                  ch2PosHole: null,
+                  ch2NegHole: null,
+                }));
+                if (wireStart?.startsWith('psu:')) setWireStart(null);
+              }}
+              dmmOpen={dmmOpen}
+              onToggleDmm={() => setDmmOpen((o) => !o)}
+              redProbe={redProbe}
+              comProbe={comProbe}
+              onClearDmm={() => {
+                setRedProbe(null);
+                setComProbe(null);
+                if (wireStart?.startsWith('dmm:')) setWireStart(null);
+              }}
+              fgOpen={fgOpen}
+              onToggleFg={() => setFgOpen((o) => !o)}
+              fgConfig={fgConfig}
+              onClearFg={() => {
+                setFgConfig((p) => ({ ...p, outHole: null, gndHole: null }));
+                if (wireStart?.startsWith('fg:')) setWireStart(null);
+              }}
+              oscOpen={oscOpen}
+              onToggleOsc={() => setOscOpen((o) => !o)}
+              scopeConfig={scopeConfig}
+              onClearOsc={() => {
+                setScopeConfig((p) => ({
+                  ...p,
+                  ch1: { ...p.ch1, probeHole: null, gndHole: null },
+                  ch2: { ...p.ch2, probeHole: null, gndHole: null },
+                }));
+                if (wireStart?.startsWith('osc:')) setWireStart(null);
+              }}
+            />
           </div>
 
           <AnalogComponentTray
@@ -989,14 +1175,7 @@ export function AnalogTrainerPage() {
           <WireLayer
             benchRef={chassisRef}
             wires={wires}
-            wireStart={
-              wireStart?.startsWith('dmm:') ||
-              wireStart?.startsWith('fg:') ||
-              wireStart?.startsWith('osc:') ||
-              wireStart?.startsWith('psu:')
-                ? null
-                : wireStart
-            }
+            wireStart={wireStart && isInstrumentJack(wireStart) ? null : wireStart}
             isWiringMode={shiftHeld || wireStart !== null}
             activeColor={rearrangingWire?.color ?? wireColor}
             onDeleteWire={handleDeleteWire}
@@ -1005,29 +1184,17 @@ export function AnalogTrainerPage() {
         </div>
       </div>
 
+      {/* Bank 1 Instruments */}
       <FunctionGeneratorInstrument
         isOpen={fgOpen}
         onClose={() => setFgOpen(false)}
-        onMove={handleDmmMove}
         config={fgConfig}
         onChange={setFgConfig}
-        wireStart={wireStart}
-        onStartProbeWire={(jackId) => {
-          setPlacingDefId(null);
-          setWireStart((prev) => (prev === jackId ? null : jackId));
-        }}
-        onClearProbes={() => {
-          setFgConfig((prev) => ({ ...prev, outHole: null, gndHole: null }));
-          if (wireStart === 'fg:out' || wireStart === 'fg:gnd') {
-            setWireStart(null);
-          }
-        }}
+        labelSuffix="#1"
       />
-
       <MultimeterInstrument
         isOpen={dmmOpen}
         onClose={() => setDmmOpen(false)}
-        onMove={handleDmmMove}
         mode={dmmMode}
         subMode={dmmSubMode}
         onChangeMode={(m) => {
@@ -1040,95 +1207,87 @@ export function AnalogTrainerPage() {
           )
         }
         reading={dmmReading}
-        redProbe={redProbe}
-        comProbe={comProbe}
-        wireStart={wireStart}
-        onStartProbeWire={(jackId) => {
-          setPlacingDefId(null);
-          setWireStart((prev) => (prev === jackId ? null : jackId));
-        }}
-        onClearProbes={() => {
-          setRedProbe(null);
-          setComProbe(null);
-          if (wireStart === 'dmm:red' || wireStart === 'dmm:com') {
-            setWireStart(null);
-          }
-        }}
+        labelSuffix="#1"
       />
-
       <OscilloscopeInstrument
         isOpen={oscOpen}
         onClose={() => setOscOpen(false)}
-        onMove={handleDmmMove}
         config={scopeConfig}
         onChange={setScopeConfig}
         placedComponents={placedComponents}
         wires={wires}
         fgConfig={fgConfig}
         psuConfig={psuConfig}
-        wireStart={wireStart}
-        onStartProbeWire={(jackId) => {
-          setPlacingDefId(null);
-          setWireStart((prev) => (prev === jackId ? null : jackId));
-        }}
-        onClearProbes={() => {
-          setScopeConfig((prev) => ({
-            ...prev,
-            gndHole: null,
-            ch1: { ...prev.ch1, probeHole: null },
-            ch2: { ...prev.ch2, probeHole: null },
-          }));
-          if (wireStart?.startsWith('osc:')) {
-            setWireStart(null);
-          }
-        }}
+        extraFgs={[fg2Config]}
+        extraPsus={[psu2Config]}
+        labelSuffix="#1"
       />
-
       <PowerSupplyInstrument
         isOpen={psuOpen}
         onClose={() => setPsuOpen(false)}
-        onMove={handleDmmMove}
         config={psuConfig}
         onChange={setPsuConfig}
         ch1LoadAmps={dcSolution.psuCh1Amps ?? 0}
         ch2LoadAmps={dcSolution.psuCh2Amps ?? 0}
-        wireStart={wireStart}
-        onStartProbeWire={(jackId) => {
-          setPlacingDefId(null);
-          setWireStart((prev) => (prev === jackId ? null : jackId));
+        labelSuffix="#1"
+      />
+
+      {/* Bank 2 Instruments */}
+      <FunctionGeneratorInstrument
+        isOpen={fg2Open}
+        onClose={() => setFg2Open(false)}
+        config={fg2Config}
+        onChange={setFg2Config}
+        labelSuffix="#2"
+        initialPos={{ x: 64, y: 120 }}
+      />
+      <MultimeterInstrument
+        isOpen={dmm2Open}
+        onClose={() => setDmm2Open(false)}
+        mode={dmm2Mode}
+        subMode={dmm2SubMode}
+        onChangeMode={(m) => {
+          setDmm2Mode(m);
+          setDmm2SubMode('PRIMARY');
         }}
-        onClearProbes={() => {
-          setPsuConfig((prev) => ({
-            ...prev,
-            ch1PosHole: null,
-            ch1NegHole: null,
-            ch2PosHole: null,
-            ch2NegHole: null,
-          }));
-          if (wireStart?.startsWith('psu:')) {
-            setWireStart(null);
-          }
-        }}
+        onToggleSubMode={() =>
+          setDmm2SubMode((prev) =>
+            prev === 'PRIMARY' ? 'SECONDARY' : 'PRIMARY'
+          )
+        }
+        reading={dmm2Reading}
+        labelSuffix="#2"
+        initialPos={{ x: 64, y: 100 }}
+      />
+      <OscilloscopeInstrument
+        isOpen={osc2Open}
+        onClose={() => setOsc2Open(false)}
+        config={scope2Config}
+        onChange={setScope2Config}
+        placedComponents={placedComponents}
+        wires={wires}
+        fgConfig={fgConfig}
+        psuConfig={psuConfig}
+        extraFgs={[fg2Config]}
+        extraPsus={[psu2Config]}
+        labelSuffix="#2"
+        initialPos={{ x: 120, y: 340 }}
+      />
+      <PowerSupplyInstrument
+        isOpen={psu2Open}
+        onClose={() => setPsu2Open(false)}
+        config={psu2Config}
+        onChange={setPsu2Config}
+        ch1LoadAmps={dcSolution.psu2Ch1Amps ?? 0}
+        ch2LoadAmps={dcSolution.psu2Ch2Amps ?? 0}
+        labelSuffix="#2"
+        initialPos={{ x: 560, y: 120 }}
       />
 
       <ProbeCableOverlay
-        dmmOpen={dmmOpen}
-        redProbe={redProbe}
-        comProbe={comProbe}
-        fgOpen={fgOpen}
-        fgOutProbe={fgConfig.outHole}
-        fgGndProbe={fgConfig.gndHole}
-        oscOpen={oscOpen}
-        oscCh1Probe={scopeConfig.ch1.probeHole}
-        oscCh2Probe={scopeConfig.ch2.probeHole}
-        oscGndProbe={scopeConfig.gndHole}
-        psuOpen={psuOpen}
-        psuCh1PosProbe={psuConfig.ch1PosHole}
-        psuCh1NegProbe={psuConfig.ch1NegHole}
-        psuCh2PosProbe={psuConfig.ch2PosHole}
-        psuCh2NegProbe={psuConfig.ch2NegHole}
+        cables={probeCables}
         wireStart={wireStart}
-        moveTick={probeMoveTick}
+        isWiringMode={shiftHeld || wireStart !== null}
       />
 
       <DragOverlay dropAnimation={null}>

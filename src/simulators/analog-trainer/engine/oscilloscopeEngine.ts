@@ -24,6 +24,7 @@ export interface ScopeChannelConfig {
   offsetDiv: number;
   coupling: ScopeCoupling;
   probeHole: string | null;
+  gndHole?: string | null;
 }
 
 export interface ScopeConfig {
@@ -32,7 +33,6 @@ export interface ScopeConfig {
   triggerSource: 'CH1' | 'CH2';
   triggerLevelV: number;
   triggerEdge: 'RISING' | 'FALLING';
-  gndHole: string | null;
   ch1: ScopeChannelConfig;
   ch2: ScopeChannelConfig;
 }
@@ -122,7 +122,9 @@ export function sampleScopePair(
   wires: JumperWire[],
   fg: FunctionGeneratorConfig,
   psu?: PowerSupplyConfig,
-  precomputedDcSol?: AnalogCircuitSolution
+  precomputedDcSol?: AnalogCircuitSolution,
+  extraFgs: FunctionGeneratorConfig[] = [],
+  extraPsus: PowerSupplyConfig[] = []
 ): { ch1Trace: ScopeChannelTrace; ch2Trace: ScopeChannelTrace } {
   const numSamples = 120;
   const totalTimeSec = timePerDivSec * 10;
@@ -134,19 +136,25 @@ export function sampleScopePair(
     return { ch1Trace: EMPTY_TRACE, ch2Trace: EMPTY_TRACE };
   }
 
-  const hasFgAc = Boolean(
-    fg.outputOn &&
-      fg.amplitudeVpp > 0 &&
-      isValidAnalogHole(fg.outHole) &&
-      isValidAnalogHole(fg.gndHole)
+  const activeFgs = [fg, ...extraFgs].filter(
+    (f) =>
+      f.outputOn &&
+      f.amplitudeVpp > 0 &&
+      isValidAnalogHole(f.outHole) &&
+      isValidAnalogHole(f.gndHole)
   );
+  const primaryFg = activeFgs[0] ?? fg;
+  const hasFgAc = activeFgs.length > 0;
 
   // Pure DC fast-path when no AC source is active
   if (!hasFgAc) {
-    const dcSol = precomputedDcSol ?? solveAnalogDcCircuit(components, wires, undefined, fg, psu);
-    const vGndDc = isValidAnalogHole(gndHole) ? dcSol.getNodeVoltage(gndHole!) : 0;
+    const dcSol =
+      precomputedDcSol ??
+      solveAnalogDcCircuit(components, wires, undefined, fg, psu, extraFgs, extraPsus);
     const sampleDc = (ch: ScopeChannelConfig, active: boolean): ScopeChannelTrace => {
       if (!active || !ch.probeHole) return EMPTY_TRACE;
+      const gHole = ch.gndHole ?? gndHole;
+      const vGndDc = isValidAnalogHole(gHole) ? dcSol.getNodeVoltage(gHole!) : 0;
       const vp = dcSol.getNodeVoltage(ch.probeHole);
       const val = vp !== null && vGndDc !== null ? vp - vGndDc : 0;
       return finalizeTrace(Array(numSamples).fill(val), ch.coupling, 0);
@@ -176,8 +184,7 @@ export function sampleScopePair(
     (c) => c.pins.length === 3 && (c.defId === 'q-2n2222' || c.defId === 'q-2n2907')
   );
 
-  const fgOutNet = uf.find(normalizeAnalogNode(fg.outHole!));
-  const fgGndNet = uf.find(normalizeAnalogNode(fg.gndHole!));
+  const fgGndNet = uf.find(normalizeAnalogNode(primaryFg.gndHole!));
   const refNet = fgGndNet;
 
   const nodeIndex = new Map<string, number>();
@@ -191,30 +198,53 @@ export function sampleScopePair(
     return idx;
   };
 
-  getIdx(fgOutNet);
+  for (const f of activeFgs) {
+    getIdx(uf.find(normalizeAnalogNode(f.outHole!)));
+    getIdx(uf.find(normalizeAnalogNode(f.gndHole!)));
+  }
   for (const comp of validComps) {
     for (const pin of comp.pins) {
       getIdx(uf.find(normalizeAnalogNode(analogPinToNodeId(pin))));
     }
   }
-  const hasPsuCh1 = Boolean(
-    psu?.powerOn && psu.outputOn && isValidAnalogHole(psu.ch1PosHole) && isValidAnalogHole(psu.ch1NegHole)
+  const allPsus = [psu, ...extraPsus];
+  const activePsuCh1s = allPsus.filter(
+    (p): p is PowerSupplyConfig =>
+      Boolean(
+        p?.powerOn &&
+          p.outputOn &&
+          isValidAnalogHole(p.ch1PosHole) &&
+          isValidAnalogHole(p.ch1NegHole)
+      )
   );
-  const hasPsuCh2 = Boolean(
-    psu?.powerOn && psu.outputOn && isValidAnalogHole(psu.ch2PosHole) && isValidAnalogHole(psu.ch2NegHole)
+  const activePsuCh2s = allPsus.filter(
+    (p): p is PowerSupplyConfig =>
+      Boolean(
+        p?.powerOn &&
+          p.outputOn &&
+          isValidAnalogHole(p.ch2PosHole) &&
+          isValidAnalogHole(p.ch2NegHole)
+      )
   );
-  if (hasPsuCh1) {
-    getIdx(uf.find(normalizeAnalogNode(psu!.ch1PosHole!)));
-    getIdx(uf.find(normalizeAnalogNode(psu!.ch1NegHole!)));
+  for (const p of activePsuCh1s) {
+    getIdx(uf.find(normalizeAnalogNode(p.ch1PosHole!)));
+    getIdx(uf.find(normalizeAnalogNode(p.ch1NegHole!)));
   }
-  if (hasPsuCh2) {
-    getIdx(uf.find(normalizeAnalogNode(psu!.ch2PosHole!)));
-    getIdx(uf.find(normalizeAnalogNode(psu!.ch2NegHole!)));
+  for (const p of activePsuCh2s) {
+    getIdx(uf.find(normalizeAnalogNode(p.ch2PosHole!)));
+    getIdx(uf.find(normalizeAnalogNode(p.ch2NegHole!)));
   }
 
   const ch1Net = ch1Active ? uf.find(normalizeAnalogNode(ch1.probeHole!)) : null;
   const ch2Net = ch2Active ? uf.find(normalizeAnalogNode(ch2.probeHole!)) : null;
-  const scopeGndNet = isValidAnalogHole(gndHole) ? uf.find(normalizeAnalogNode(gndHole!)) : refNet;
+  const ch1GndHole = ch1.gndHole ?? gndHole;
+  const ch2GndHole = ch2.gndHole ?? gndHole;
+  const ch1GndNet = isValidAnalogHole(ch1GndHole)
+    ? uf.find(normalizeAnalogNode(ch1GndHole!))
+    : refNet;
+  const ch2GndNet = isValidAnalogHole(ch2GndHole)
+    ? uf.find(normalizeAnalogNode(ch2GndHole!))
+    : refNet;
 
   const n = nodeIndex.size;
   if (n === 0) {
@@ -223,11 +253,12 @@ export function sampleScopePair(
 
   const ch1Idx = ch1Net ? getIdx(ch1Net) : -2;
   const ch2Idx = ch2Net ? getIdx(ch2Net) : -2;
-  const gndIdx = getIdx(scopeGndNet);
+  const ch1GndIdx = getIdx(ch1GndNet);
+  const ch2GndIdx = getIdx(ch2GndNet);
 
   // Warm up for 2 full FG cycles before the displayed window so capacitors/clampers settle
   const dt = totalTimeSec / (numSamples - 1);
-  const periodSec = 1 / Math.max(1, fg.frequencyHz);
+  const periodSec = 1 / Math.max(1, primaryFg.frequencyHz);
   const warmupSec = Math.min(Math.max(2 * periodSec, totalTimeSec), 4 * periodSec);
   const warmupSteps = capacitors.length > 0 ? Math.min(200, Math.max(48, Math.round(warmupSec / dt))) : 0;
   const warmupDt = warmupSteps > 0 ? warmupSec / warmupSteps : dt;
@@ -238,8 +269,7 @@ export function sampleScopePair(
   const bjtActive = new Set<string>();
   const bjtSat = new Set<string>();
 
-  const solveStep = (fgVolts: number, stepDt: number) => {
-    const fgRInt = fg.load50Ohm ? 50 : 0.5;
+  const solveStep = (tSec: number, stepIdx: number, stepDt: number) => {
     const stepStartVoltages = prevVoltages;
     for (let iter = 0; iter < 6; iter++) {
       const G: number[][] = Array.from({ length: n }, () => Array(n).fill(0));
@@ -268,7 +298,16 @@ export function sampleScopePair(
         if (ineg >= 0) I[ineg] -= isrc;
       };
 
-      addSrc(fgOutNet, fgGndNet, fgVolts, fgRInt);
+      for (const f of activeFgs) {
+        const fAmp = f.amplitudeVpp / 2;
+        const fV = f.dcOffsetV + fAmp * evalWaveform(f.waveform, tSec * f.frequencyHz, f.dutyPercent, stepIdx);
+        addSrc(
+          uf.find(normalizeAnalogNode(f.outHole!)),
+          uf.find(normalizeAnalogNode(f.gndHole!)),
+          fV,
+          f.load50Ohm ? 50 : 0.5
+        );
+      }
 
       for (const bat of batteries) {
         addSrc(
@@ -279,19 +318,19 @@ export function sampleScopePair(
         );
       }
 
-      if (hasPsuCh1) {
+      for (const p of activePsuCh1s) {
         addSrc(
-          uf.find(normalizeAnalogNode(psu!.ch1PosHole!)),
-          uf.find(normalizeAnalogNode(psu!.ch1NegHole!)),
-          psu!.ch1Volts,
+          uf.find(normalizeAnalogNode(p.ch1PosHole!)),
+          uf.find(normalizeAnalogNode(p.ch1NegHole!)),
+          p.ch1Volts,
           0.05
         );
       }
-      if (hasPsuCh2) {
+      for (const p of activePsuCh2s) {
         addSrc(
-          uf.find(normalizeAnalogNode(psu!.ch2PosHole!)),
-          uf.find(normalizeAnalogNode(psu!.ch2NegHole!)),
-          psu!.ch2Volts,
+          uf.find(normalizeAnalogNode(p.ch2PosHole!)),
+          uf.find(normalizeAnalogNode(p.ch2NegHole!)),
+          p.ch2Volts,
           0.05
         );
       }
@@ -428,31 +467,29 @@ export function sampleScopePair(
     }
   };
 
-  const fgAmp = fg.amplitudeVpp / 2;
   for (let s = 0; s < warmupSteps; s++) {
     const t = phaseShiftSec - (warmupSteps - s) * warmupDt;
-    const fgV = fg.dcOffsetV + fgAmp * evalWaveform(fg.waveform, t * fg.frequencyHz, fg.dutyPercent, s);
-    solveStep(fgV, warmupDt);
+    solveStep(t, s, warmupDt);
   }
 
   const rawCh1: number[] = [];
   const rawCh2: number[] = [];
   for (let i = 0; i < numSamples; i++) {
     const t = (i / (numSamples - 1)) * totalTimeSec + phaseShiftSec;
-    const fgV = fg.dcOffsetV + fgAmp * evalWaveform(fg.waveform, t * fg.frequencyHz, fg.dutyPercent, i);
-    solveStep(fgV, dt);
-    const vGnd = gndIdx >= 0 ? prevVoltages[gndIdx] : 0;
+    solveStep(t, i, dt);
     if (ch1Active) {
-      rawCh1.push((ch1Idx >= 0 ? prevVoltages[ch1Idx] : 0) - vGnd);
+      const vGnd1 = ch1GndIdx >= 0 ? prevVoltages[ch1GndIdx] : 0;
+      rawCh1.push((ch1Idx >= 0 ? prevVoltages[ch1Idx] : 0) - vGnd1);
     }
     if (ch2Active) {
-      rawCh2.push((ch2Idx >= 0 ? prevVoltages[ch2Idx] : 0) - vGnd);
+      const vGnd2 = ch2GndIdx >= 0 ? prevVoltages[ch2GndIdx] : 0;
+      rawCh2.push((ch2Idx >= 0 ? prevVoltages[ch2Idx] : 0) - vGnd2);
     }
   }
 
   return {
-    ch1Trace: ch1Active ? finalizeTrace(rawCh1, ch1.coupling, fg.frequencyHz) : EMPTY_TRACE,
-    ch2Trace: ch2Active ? finalizeTrace(rawCh2, ch2.coupling, fg.frequencyHz) : EMPTY_TRACE,
+    ch1Trace: ch1Active ? finalizeTrace(rawCh1, ch1.coupling, primaryFg.frequencyHz) : EMPTY_TRACE,
+    ch2Trace: ch2Active ? finalizeTrace(rawCh2, ch2.coupling, primaryFg.frequencyHz) : EMPTY_TRACE,
   };
 }
 

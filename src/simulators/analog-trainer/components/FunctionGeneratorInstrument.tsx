@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export type WaveformType =
   | 'SINE'
@@ -36,12 +36,6 @@ function formatFreqDds(hz: number): { val: string; unit: string } {
   if (hz >= 1e6) return { val: (hz / 1e6).toFixed(6), unit: 'MHz' };
   if (hz >= 1e3) return { val: (hz / 1e3).toFixed(4), unit: 'kHz' };
   return { val: hz.toFixed(2), unit: 'Hz' };
-}
-
-function formatHoleShort(nodeId: string | null): string {
-  if (!nodeId) return 'OPEN';
-  const [b, r, c] = nodeId.split(':');
-  return `${b.toUpperCase()} ${r}${c}`;
 }
 
 function buildDdsWavePath(
@@ -87,28 +81,24 @@ function buildDdsWavePath(
 interface FunctionGeneratorInstrumentProps {
   isOpen: boolean;
   onClose: () => void;
-  onMove?: () => void;
   config: FunctionGeneratorConfig;
   onChange: (next: FunctionGeneratorConfig) => void;
-  wireStart: string | null;
-  onStartProbeWire: (jackId: 'fg:out' | 'fg:gnd') => void;
-  onClearProbes: () => void;
+  labelSuffix?: string;
+  initialPos?: { x: number; y: number };
 }
 
 export const FunctionGeneratorInstrument: React.FC<FunctionGeneratorInstrumentProps> = ({
   isOpen,
   onClose,
-  onMove,
   config,
   onChange,
-  wireStart,
-  onStartProbeWire,
-  onClearProbes,
+  labelSuffix = '',
+  initialPos = { x: 36, y: 420 },
 }) => {
   const [activeParam, setActiveParam] = useState<ActiveParam>('FREQ');
   const [entryBuf, setEntryBuf] = useState<string>('');
   const [knobAngle, setKnobAngle] = useState<number>(0);
-  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 36, y: 420 });
+  const [pos, setPos] = useState<{ x: number; y: number }>(initialPos);
 
   const dragRef = useRef<{
     startX: number;
@@ -199,10 +189,6 @@ export const FunctionGeneratorInstrument: React.FC<FunctionGeneratorInstrumentPr
       window.removeEventListener('mouseup', onUp);
     };
   }, []);
-
-  useLayoutEffect(() => {
-    onMove?.();
-  }, [pos, isOpen, onMove]);
 
   if (!isOpen) return null;
 
@@ -305,7 +291,7 @@ export const FunctionGeneratorInstrument: React.FC<FunctionGeneratorInstrumentPr
         <div className="dds-top-bar">
           <div className="dds-brand-group">
             <span className="dds-brand">UIT BENCH</span>
-            <span className="dds-model">DDS-1005</span>
+            <span className="dds-model">DDS-1005{labelSuffix ? ` ${labelSuffix}` : ''}</span>
           </div>
           <span className="dds-subtitle">FUNCTION / ARB GENERATOR</span>
           <button
@@ -579,68 +565,22 @@ export const FunctionGeneratorInstrument: React.FC<FunctionGeneratorInstrumentPr
               </div>
             </div>
 
-            {/* Lower Teal-Sage BNC Output Panel */}
+            {/* Lower Output & Sweep Controls */}
             <div className="dds-bnc-bay">
-              <div className="dds-mod-col">
-                <button
-                  type="button"
-                  className={`dds-mod-btn ${config.sweepOn ? 'active' : ''}`}
-                  onClick={() => update({ sweepOn: !config.sweepOn })}
-                >
-                  Sweep
-                </button>
-                <button
-                  type="button"
-                  className={`dds-mod-btn ${config.outputOn ? 'out-on' : ''}`}
-                  onClick={() => update({ outputOn: !config.outputOn })}
-                >
-                  {config.outputOn ? 'Out: ON' : 'Out: OFF'}
-                </button>
-                <button
-                  type="button"
-                  className="dds-mod-btn detach"
-                  onClick={onClearProbes}
-                  disabled={!config.outHole && !config.gndHole}
-                  title="Detach FG leads"
-                >
-                  Detach
-                </button>
-              </div>
-
-              {/* GND / Trigger BNC + Output BNC */}
-              <div className="dds-bnc-pair">
-                <button
-                  type="button"
-                  data-node-id="fg:gnd"
-                  className={`dds-bnc-btn ${wireStart === 'fg:gnd' ? 'armed' : ''}`}
-                  onClick={() => onStartProbeWire('fg:gnd')}
-                  title={`FG GND (−): ${formatHoleShort(config.gndHole)} • Click then click breadboard hole`}
-                >
-                  <span className="dds-bnc-tag">GND (−)</span>
-                  <span className="dds-bnc-outer" data-probe-plug="fg:gnd">
-                    <span className="dds-bnc-ring">
-                      <span className="dds-bnc-pin" />
-                    </span>
-                  </span>
-                  <span className="dds-bnc-hole">{formatHoleShort(config.gndHole)}</span>
-                </button>
-
-                <button
-                  type="button"
-                  data-node-id="fg:out"
-                  className={`dds-bnc-btn ${wireStart === 'fg:out' ? 'armed' : ''} ${config.outputOn ? 'live' : ''}`}
-                  onClick={() => onStartProbeWire('fg:out')}
-                  title={`FG Output (+): ${formatHoleShort(config.outHole)} • Click then click breadboard hole`}
-                >
-                  <span className="dds-bnc-tag out">Output</span>
-                  <span className="dds-bnc-outer" data-probe-plug="fg:out">
-                    <span className="dds-bnc-ring">
-                      <span className="dds-bnc-pin" />
-                    </span>
-                  </span>
-                  <span className="dds-bnc-hole">{formatHoleShort(config.outHole)}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                className={`dds-mod-btn ${config.sweepOn ? 'active' : ''}`}
+                onClick={() => update({ sweepOn: !config.sweepOn })}
+              >
+                Sweep
+              </button>
+              <button
+                type="button"
+                className={`dds-mod-btn ${config.outputOn ? 'out-on' : ''}`}
+                onClick={() => update({ outputOn: !config.outputOn })}
+              >
+                {config.outputOn ? 'Output: ON' : 'Output: OFF'}
+              </button>
             </div>
           </div>
         </div>

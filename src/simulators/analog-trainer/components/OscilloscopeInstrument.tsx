@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { JumperWire } from '../../ic-trainer/types/trainer';
 import type {
   ScopeChannelConfig,
@@ -30,12 +30,6 @@ const COUPLINGS: ScopeCoupling[] = ['DC', 'AC', 'GND'];
 
 type KnobKind = 'vpos' | 'volts' | 'sec' | 'trig';
 
-function formatHoleShort(nodeId: string | null): string {
-  if (!nodeId) return 'OPEN';
-  const [b, r, c] = nodeId.split(':');
-  return `${b.toUpperCase()} ${r}${c}`;
-}
-
 function formatFreqCompact(hz: number): string {
   if (hz <= 0) return '—';
   if (hz >= 1e6) return `${(hz / 1e6).toFixed(2)}MHz`;
@@ -65,33 +59,33 @@ function traceToSvgPath(
 interface OscilloscopeInstrumentProps {
   isOpen: boolean;
   onClose: () => void;
-  onMove?: () => void;
   config: ScopeConfig;
   onChange: (next: ScopeConfig) => void;
   placedComponents: PlacedAnalogComponent[];
   wires: JumperWire[];
   fgConfig: FunctionGeneratorConfig;
   psuConfig: PowerSupplyConfig;
-  wireStart: string | null;
-  onStartProbeWire: (jackId: 'osc:ch1' | 'osc:ch2' | 'osc:gnd') => void;
-  onClearProbes: () => void;
+  extraFgs?: FunctionGeneratorConfig[];
+  extraPsus?: PowerSupplyConfig[];
+  labelSuffix?: string;
+  initialPos?: { x: number; y: number };
 }
 
 export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
   isOpen,
   onClose,
-  onMove,
   config,
   onChange,
   placedComponents,
   wires,
   fgConfig,
   psuConfig,
-  wireStart,
-  onStartProbeWire,
-  onClearProbes,
+  extraFgs = [],
+  extraPsus = [],
+  labelSuffix = '',
+  initialPos = { x: 480, y: 370 },
 }) => {
-  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 480, y: 370 });
+  const [pos, setPos] = useState<{ x: number; y: number }>(initialPos);
   const [activeCh, setActiveCh] = useState<'ch1' | 'ch2'>('ch1');
   const [menuTab, setMenuTab] = useState<string>('DISPLAY');
   const [scopePhaseSec, setScopePhaseSec] = useState<number>(0);
@@ -199,10 +193,6 @@ export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
     };
   }, []);
 
-  useLayoutEffect(() => {
-    onMove?.();
-  }, [pos, isOpen, onMove]);
-
   const hasAcSignal = Boolean(fgConfig.outputOn && fgConfig.outHole && fgConfig.gndHole);
 
   useEffect(() => {
@@ -218,7 +208,9 @@ export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
     components: placedComponents,
     wires,
     fg: fgConfig,
+    fg2: extraFgs[0] ?? fgConfig,
     psu: psuConfig,
+    psu2: extraPsus[0] ?? psuConfig,
     scope: config,
     phaseShiftSec: scopePhaseSec,
   });
@@ -328,7 +320,7 @@ export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
         <div className="dds-top-bar">
           <div className="dds-brand-group">
             <span className="dds-brand">UIT-TECH</span>
-            <span className="dds-model">DSO-2100CEX+</span>
+            <span className="dds-model">DSO-2100CEX+{labelSuffix ? ` ${labelSuffix}` : ''}</span>
           </div>
           <span className="dds-subtitle">DIGITAL STORAGE OSCILLOSCOPE • 100MHz 1GS/s</span>
           <button
@@ -556,19 +548,10 @@ export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
                   {activeCh.toUpperCase()} ({actCfg.voltsPerDiv}V/div)
                 </strong>
               </span>
-              <button
-                type="button"
-                className="dmm-clr-probes dso-detach-btn"
-                onClick={onClearProbes}
-                disabled={!config.ch1.probeHole && !config.ch2.probeHole && !config.gndHole}
-                title="Detach Oscilloscope probes"
-              >
-                DETACH PROBES
-              </button>
             </div>
           </div>
 
-          {/* RIGHT: Hardware Control Panel + 3 BNC Jacks */}
+          {/* RIGHT: Hardware Control Panel */}
           <div className="dso-right-panel">
             {/* Top Utility & Run/Auto Button Matrix */}
             <div className="dso-btn-matrix">
@@ -776,57 +759,6 @@ export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
                   DEFAULT
                 </button>
               </div>
-            </div>
-
-            {/* Bottom 3 BNC Jacks: CH1 | CH2 | GND */}
-            <div className="dso-bnc-bay">
-              <button
-                type="button"
-                data-node-id="osc:ch1"
-                className={`dds-bnc-btn ${wireStart === 'osc:ch1' ? 'armed' : ''}`}
-                onClick={() => onStartProbeWire('osc:ch1')}
-                title={`CH1 Probe: ${formatHoleShort(config.ch1.probeHole)} • Click then click breadboard hole`}
-              >
-                <span className="dds-bnc-tag ch1">1</span>
-                <span className="dds-bnc-outer dso-bnc-ch1" data-probe-plug="osc:ch1">
-                  <span className="dds-bnc-ring">
-                    <span className="dds-bnc-pin" />
-                  </span>
-                </span>
-                <span className="dds-bnc-hole">{formatHoleShort(config.ch1.probeHole)}</span>
-              </button>
-
-              <button
-                type="button"
-                data-node-id="osc:ch2"
-                className={`dds-bnc-btn ${wireStart === 'osc:ch2' ? 'armed' : ''}`}
-                onClick={() => onStartProbeWire('osc:ch2')}
-                title={`CH2 Probe: ${formatHoleShort(config.ch2.probeHole)} • Click then click breadboard hole`}
-              >
-                <span className="dds-bnc-tag ch2">2</span>
-                <span className="dds-bnc-outer dso-bnc-ch2" data-probe-plug="osc:ch2">
-                  <span className="dds-bnc-ring">
-                    <span className="dds-bnc-pin" />
-                  </span>
-                </span>
-                <span className="dds-bnc-hole">{formatHoleShort(config.ch2.probeHole)}</span>
-              </button>
-
-              <button
-                type="button"
-                data-node-id="osc:gnd"
-                className={`dds-bnc-btn ${wireStart === 'osc:gnd' ? 'armed' : ''}`}
-                onClick={() => onStartProbeWire('osc:gnd')}
-                title={`Scope GND: ${formatHoleShort(config.gndHole)} • Click then click breadboard hole`}
-              >
-                <span className="dds-bnc-tag">GND</span>
-                <span className="dds-bnc-outer" data-probe-plug="osc:gnd">
-                  <span className="dds-bnc-ring">
-                    <span className="dds-bnc-pin" />
-                  </span>
-                </span>
-                <span className="dds-bnc-hole">{formatHoleShort(config.gndHole)}</span>
-              </button>
             </div>
           </div>
         </div>

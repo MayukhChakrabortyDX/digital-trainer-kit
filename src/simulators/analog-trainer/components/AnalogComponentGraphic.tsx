@@ -34,11 +34,20 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
     const cy = (p0.y + p1.y) / 2;
     const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
     const angle = (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI;
-    const bodyW = Math.min(32, Math.max(18, dist * 0.72));
-    const bodyH = 11;
+    const bodyW = Math.min(34, Math.max(18, dist * 0.72));
+    const bodyH = 11.5;
+    const resGradId = `res-cyl-${uid}`;
 
     return (
       <g opacity={opacity} pointerEvents="none">
+        <defs>
+          <linearGradient id={resGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#fdf3dc" />
+            <stop offset="30%" stopColor="#f3dfb6" />
+            <stop offset="68%" stopColor="#d5b37c" />
+            <stop offset="100%" stopColor="#8c6838" />
+          </linearGradient>
+        </defs>
         <line
           x1={p0.x}
           y1={p0.y}
@@ -63,28 +72,29 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
         <g transform={`translate(${cx}, ${cy}) rotate(${angle})`}>
           <rect
             x={-bodyW / 2}
-            y={-bodyH / 2 + 1.5}
+            y={-bodyH / 2 + 1.8}
             width={bodyW}
             height={bodyH}
-            rx={4.5}
-            fill="rgba(15, 23, 42, 0.28)"
+            rx={5}
+            fill="rgba(15, 23, 42, 0.32)"
           />
           <rect
             x={-bodyW / 2}
             y={-bodyH / 2}
             width={bodyW}
             height={bodyH}
-            rx={4.5}
-            fill="#e7d0a7"
-            stroke={strokeSel ?? '#856235'}
-            strokeWidth={isSelected ? '1.8' : '1'}
+            rx={5}
+            fill={`url(#${resGradId})`}
+            stroke={strokeSel ?? '#7c5a2c'}
+            strokeWidth={isSelected ? '1.8' : '0.9'}
           />
           <rect
-            x={-bodyW * 0.33}
+            x={-bodyW * 0.32}
             y={-bodyH / 2 + 0.6}
             width="3"
             height={bodyH - 1.2}
             fill={bands[0]}
+            opacity="0.92"
           />
           <rect
             x={-bodyW * 0.14}
@@ -92,6 +102,7 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
             width="3"
             height={bodyH - 1.2}
             fill={bands[1]}
+            opacity="0.92"
           />
           <rect
             x={bodyW * 0.05}
@@ -99,6 +110,7 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
             width="3"
             height={bodyH - 1.2}
             fill={bands[2]}
+            opacity="0.92"
           />
           <rect
             x={bodyW * 0.25}
@@ -106,14 +118,15 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
             width="2.6"
             height={bodyH - 1.2}
             fill={bands[3]}
+            opacity="0.92"
           />
           <line
             x1={-bodyW / 2 + 4}
-            y1={-bodyH / 2 + 2}
+            y1={-bodyH / 2 + 2.2}
             x2={bodyW / 2 - 4}
-            y2={-bodyH / 2 + 2}
-            stroke="rgba(255, 255, 255, 0.45)"
-            strokeWidth="1.2"
+            y2={-bodyH / 2 + 2.2}
+            stroke="rgba(255, 255, 255, 0.55)"
+            strokeWidth="1.4"
             strokeLinecap="round"
           />
         </g>
@@ -286,17 +299,27 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
   if (def.kind === 'DIODE') {
     const isZener = def.variant === 'Zener';
     const isSignal = def.variant === 'Signal';
-    const bodyFill = isZener ? '#ea580c' : isSignal ? '#f59e0b' : '#1e293b';
-    const bandFill = isZener || isSignal ? '#0f172a' : '#cbd5e1';
+    const bandFill = isZener || isSignal ? '#0f172a' : '#e2e8f0';
     const cx = (p0.x + p1.x) / 2;
     const cy = (p0.y + p1.y) / 2;
     const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
     const angle = (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI;
     const bodyW = Math.min(28, Math.max(16, dist * 0.68));
-    const bodyH = 10.5;
+    const bodyH = 11;
+    const dioGradId = `dio-cyl-${uid}`;
+    const cTop = isZener ? '#fdba74' : isSignal ? '#fde68a' : '#64748b';
+    const cMid = isZener ? '#ea580c' : isSignal ? '#f59e0b' : '#1e293b';
+    const cBot = isZener ? '#7c2d12' : isSignal ? '#78350f' : '#020617';
 
     return (
       <g opacity={opacity} pointerEvents="none">
+        <defs>
+          <linearGradient id={dioGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor={cTop} />
+            <stop offset="35%" stopColor={cMid} />
+            <stop offset="100%" stopColor={cBot} />
+          </linearGradient>
+        </defs>
         <line
           x1={p0.x}
           y1={p0.y}
@@ -321,21 +344,21 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
         <g transform={`translate(${cx}, ${cy}) rotate(${angle})`}>
           <rect
             x={-bodyW / 2}
-            y={-bodyH / 2 + 1.5}
+            y={-bodyH / 2 + 1.8}
             width={bodyW}
             height={bodyH}
-            rx={2.5}
-            fill="rgba(15, 23, 42, 0.28)"
+            rx={3}
+            fill="rgba(15, 23, 42, 0.34)"
           />
           <rect
             x={-bodyW / 2}
             y={-bodyH / 2}
             width={bodyW}
             height={bodyH}
-            rx={2.5}
-            fill={bodyFill}
+            rx={3}
+            fill={`url(#${dioGradId})`}
             stroke={strokeSel ?? '#0f172a'}
-            strokeWidth={isSelected ? '1.8' : '1'}
+            strokeWidth={isSelected ? '1.8' : '0.9'}
           />
           <rect
             x={bodyW / 2 - 6.5}
@@ -343,14 +366,15 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
             width="3.8"
             height={bodyH - 1.2}
             fill={bandFill}
+            opacity="0.92"
           />
           <line
             x1={-bodyW / 2 + 3}
-            y1={-bodyH / 2 + 2}
+            y1={-bodyH / 2 + 2.2}
             x2={bodyW / 2 - 3}
-            y2={-bodyH / 2 + 2}
-            stroke="rgba(255, 255, 255, 0.35)"
-            strokeWidth="1"
+            y2={-bodyH / 2 + 2.2}
+            stroke="rgba(255, 255, 255, 0.45)"
+            strokeWidth="1.2"
             strokeLinecap="round"
           />
         </g>
@@ -566,14 +590,22 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
     );
   }
 
-  // TRANSISTOR (TO-92 3-pin)
+  // TRANSISTOR (TO-92 3-pin Semi-3D Dome)
   const p2 = points[2] ?? p1;
   const cx = (p0.x + p1.x + p2.x) / 3;
   const bodyY = Math.max(20, Math.min(p0.y, p1.y, p2.y) - 9);
   const legTargets = [cx - 5.5, cx, cx + 5.5];
+  const bjtGradId = `bjt-dome-${uid}`;
 
   return (
     <g opacity={opacity} pointerEvents="none">
+      <defs>
+        <radialGradient id={bjtGradId} cx="40%" cy="25%" r="75%">
+          <stop offset="0%" stopColor="#64748b" />
+          <stop offset="45%" stopColor="#1e293b" />
+          <stop offset="100%" stopColor="#020617" />
+        </radialGradient>
+      </defs>
       {[p0, p1, p2].map((pt, idx) => (
         <React.Fragment key={idx}>
           <line
@@ -595,19 +627,30 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
             strokeLinecap="round"
           />
           <circle cx={pt.x} cy={pt.y} r="2.2" fill="#e2e8f0" stroke="#334155" strokeWidth="0.8" />
+          <text
+            x={pt.x}
+            y={pt.y - 4.5}
+            textAnchor="middle"
+            fontSize="5.8"
+            fontWeight="800"
+            fontFamily="var(--font-mono)"
+            fill="#0f172a"
+          >
+            {idx === 0 ? 'E' : idx === 1 ? 'B' : 'C'}
+          </text>
         </React.Fragment>
       ))}
       <path
-        d={`M ${cx - 11} ${bodyY + 1.5} L ${cx + 11} ${bodyY + 1.5} A 11 10 0 0 0 ${cx - 11} ${bodyY + 1.5} Z`}
-        fill="rgba(15, 23, 42, 0.3)"
+        d={`M ${cx - 11} ${bodyY + 2} L ${cx + 11} ${bodyY + 2} A 11 10.5 0 0 0 ${cx - 11} ${bodyY + 2} Z`}
+        fill="rgba(15, 23, 42, 0.35)"
       />
       <path
-        d={`M ${cx - 11} ${bodyY} L ${cx + 11} ${bodyY} A 11 10 0 0 0 ${cx - 11} ${bodyY} Z`}
-        fill="#1e293b"
+        d={`M ${cx - 11} ${bodyY} L ${cx + 11} ${bodyY} A 11 10.5 0 0 0 ${cx - 11} ${bodyY} Z`}
+        fill={`url(#${bjtGradId})`}
         stroke={strokeSel ?? '#020617'}
-        strokeWidth={isSelected ? '1.8' : '1'}
+        strokeWidth={isSelected ? '1.8' : '0.9'}
       />
-      <rect x={cx - 9} y={bodyY - 2} width="18" height="2" fill="#334155" rx="1" />
+      <rect x={cx - 9.5} y={bodyY - 2.2} width="19" height="2.2" fill="#475569" rx="1" />
       <text
         x={cx}
         y={bodyY - 12}

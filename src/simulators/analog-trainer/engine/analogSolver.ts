@@ -78,6 +78,7 @@ export interface AnalogCircuitSolution {
   refNet?: string;
   psuCh1Amps?: number;
   psuCh2Amps?: number;
+  extraPsuAmps?: { ch1: number; ch2: number }[];
   shortWarning?: string | null;
 }
 
@@ -281,6 +282,12 @@ function solveTwoTerminalImpedance(
   return cEq < 1e-13 ? null : cEq;
 }
 
+export interface MultimeterSolverOptions {
+  preSolvedDc?: AnalogCircuitSolution;
+  solveDcWithShunt?: (shunt: { a: string; b: string; ohms: number }) => AnalogCircuitSolution | null;
+  sampleAcRms?: (mode: 'VOLT' | 'MV' | 'AMP') => number | null;
+}
+
 export function evaluateMultimeter(
   mode: MultimeterMode,
   redHole: string | null,
@@ -289,7 +296,10 @@ export function evaluateMultimeter(
   wires: JumperWire[],
   subMode: MultimeterSubMode = 'PRIMARY',
   fg?: FunctionGeneratorConfig,
-  psu?: PowerSupplyConfig
+  psu?: PowerSupplyConfig,
+  extraFgs: FunctionGeneratorConfig[] = [],
+  extraPsus: PowerSupplyConfig[] = [],
+  solverOptions?: MultimeterSolverOptions
 ): MultimeterReading {
   if (mode === 'OFF') {
     return {
@@ -503,21 +513,32 @@ export function evaluateMultimeter(
 
   if (mode === 'HZ') {
     const isDuty = subMode === 'SECONDARY';
+    const allFgs = [fg, ...extraFgs].filter(
+      (f): f is FunctionGeneratorConfig =>
+        Boolean(f?.outputOn && f.outHole && f.gndHole)
+    );
+    const activeFg =
+      allFgs.find(
+        (f) =>
+          netRed !== netCom &&
+          ((uf.find(normalizeAnalogNode(f.outHole!)) === netRed &&
+            uf.find(normalizeAnalogNode(f.gndHole!)) === netCom) ||
+            (uf.find(normalizeAnalogNode(f.outHole!)) === netCom &&
+              uf.find(normalizeAnalogNode(f.gndHole!)) === netRed))
+      ) ?? allFgs[0];
     const hasFgSignal =
-      fg?.outputOn &&
-      fg.outHole &&
-      fg.gndHole &&
+      Boolean(activeFg) &&
       netRed !== netCom &&
-      ((uf.find(normalizeAnalogNode(fg.outHole)) === netRed &&
-        uf.find(normalizeAnalogNode(fg.gndHole)) === netCom) ||
-        (uf.find(normalizeAnalogNode(fg.outHole)) === netCom &&
-          uf.find(normalizeAnalogNode(fg.gndHole)) === netRed));
+      ((uf.find(normalizeAnalogNode(activeFg.outHole!)) === netRed &&
+        uf.find(normalizeAnalogNode(activeFg.gndHole!)) === netCom) ||
+        (uf.find(normalizeAnalogNode(activeFg.outHole!)) === netCom &&
+          uf.find(normalizeAnalogNode(activeFg.gndHole!)) === netRed));
 
-    if (hasFgSignal && fg) {
+    if (hasFgSignal && activeFg) {
       if (isDuty) {
         const d =
-          fg.waveform === 'SQUARE' || fg.waveform === 'PULSE'
-            ? fg.dutyPercent
+          activeFg.waveform === 'SQUARE' || activeFg.waveform === 'PULSE'
+            ? activeFg.dutyPercent
             : 50;
         return {
           display: d.toFixed(1),
@@ -527,12 +548,12 @@ export function evaluateMultimeter(
           barPercent: d,
         };
       }
-      const hz = fg.frequencyHz;
+      const hz = activeFg.frequencyHz;
       if (hz >= 1e6) {
         return {
           display: (hz / 1e6).toFixed(3),
           unit: 'MHz',
-          subLabel: `FG ${fg.waveform}`,
+          subLabel: `FG ${activeFg.waveform}`,
           numericValue: hz,
           barPercent: 95,
         };
@@ -541,7 +562,7 @@ export function evaluateMultimeter(
         return {
           display: (hz / 1e3).toFixed(2),
           unit: 'kHz',
-          subLabel: `FG ${fg.waveform}`,
+          subLabel: `FG ${activeFg.waveform}`,
           numericValue: hz,
           barPercent: Math.min(90, 40 + Math.log10(hz) * 8),
         };
@@ -549,7 +570,7 @@ export function evaluateMultimeter(
       return {
         display: hz.toFixed(1),
         unit: 'Hz',
-        subLabel: `FG ${fg.waveform}`,
+        subLabel: `FG ${activeFg.waveform}`,
         numericValue: hz,
         barPercent: Math.min(50, (hz / 1000) * 50),
       };
@@ -575,30 +596,36 @@ export function evaluateMultimeter(
         barPercent: 0,
       };
     }
-    const sol = solveAnalogDcCircuit(
-      components,
-      wires,
-      {
-        a: redHole,
-        b: comHole,
-        ohms: 0.1,
-      },
-      fg,
-      psu
-    );
+    const shunt = {
+      a: redHole,
+      b: comHole,
+      ohms: 0.1,
+    };
+    const sol =
+      (!isAc ? solverOptions?.solveDcWithShunt?.(shunt) : null) ??
+      solveAnalogDcCircuit(
+        components,
+        wires,
+        shunt,
+        fg,
+        psu,
+        extraFgs,
+        extraPsus
+      );
     const va = sol.getNodeVoltage(redHole);
     const vb = sol.getNodeVoltage(comHole);
-    if (va === null || vb === null) {
+    if (!isAc && (va === null || vb === null)) {
       return {
         display: '0.00',
         unit: 'mA',
-        subLabel: isAc ? 'AC CURRENT' : 'DC CURRENT',
+        subLabel: 'DC CURRENT',
         numericValue: 0,
         barPercent: 0,
       };
     }
-    const rawMa = ((va - vb) / 0.1) * 1000;
-    const ma = isAc ? 0 : rawMa;
+    const rawMa = va !== null && vb !== null ? ((va - vb) / 0.1) * 1000 : 0;
+    const acMa = isAc ? (solverOptions?.sampleAcRms?.('AMP') ?? 0) : 0;
+    const ma = isAc ? acMa : rawMa;
     const absMa = Math.abs(ma);
     const bar = Math.min(100, (absMa / 100) * 100);
     if (absMa >= 1000) {
@@ -634,8 +661,11 @@ export function evaluateMultimeter(
 
   let dv = 0;
   if (isAc) {
-    // Compute AC RMS when probes span the active Function Generator output (direct or through divider/RC)
-    if (fg?.outputOn && fg.outHole && fg.gndHole) {
+    const wasmAc = solverOptions?.sampleAcRms?.(isMv ? 'MV' : 'VOLT');
+    if (wasmAc !== null && wasmAc !== undefined) {
+      dv = wasmAc;
+    } else if (fg?.outputOn && fg.outHole && fg.gndHole) {
+      // Fallback analytic AC RMS when WASM transient sampler is unavailable
       const nOut = uf.find(normalizeAnalogNode(fg.outHole));
       const nGnd = uf.find(normalizeAnalogNode(fg.gndHole));
       let acGain = 0;
@@ -693,7 +723,9 @@ export function evaluateMultimeter(
       }
     }
   } else {
-    const sol = solveAnalogDcCircuit(components, wires, undefined, fg, psu);
+    const sol =
+      solverOptions?.preSolvedDc ??
+      solveAnalogDcCircuit(components, wires, undefined, fg, psu, extraFgs, extraPsus);
     const va = sol.getNodeVoltage(redHole);
     const vb = sol.getNodeVoltage(comHole);
     if (va !== null && vb !== null) {
@@ -725,7 +757,9 @@ export function solveAnalogDcCircuit(
   wires: JumperWire[],
   extraShunt?: { a: string; b: string; ohms: number },
   fg?: FunctionGeneratorConfig,
-  psu?: PowerSupplyConfig
+  psu?: PowerSupplyConfig,
+  extraFgs: FunctionGeneratorConfig[] = [],
+  extraPsus: PowerSupplyConfig[] = []
 ): AnalogCircuitSolution {
   const uf = new UnionFind();
   for (const w of wires) {
@@ -740,28 +774,42 @@ export function solveAnalogDcCircuit(
   const batteries = validComponents.filter(
     (c) => c.pins.length >= 2 && c.defId in BATTERY_VOLTS
   );
-  const hasFgDc = Boolean(
-    fg?.outputOn && isValidAnalogHole(fg.outHole) && isValidAnalogHole(fg.gndHole)
+  const activeFgs = [fg, ...extraFgs].filter(
+    (f): f is FunctionGeneratorConfig =>
+      Boolean(f?.outputOn && isValidAnalogHole(f.outHole) && isValidAnalogHole(f.gndHole))
   );
-  const hasPsuCh1 = Boolean(
-    psu?.powerOn &&
-      psu.outputOn &&
-      isValidAnalogHole(psu.ch1PosHole) &&
-      isValidAnalogHole(psu.ch1NegHole)
+  const allPsus = [psu, ...extraPsus];
+  const activePsuCh1s = allPsus.filter(
+    (p): p is PowerSupplyConfig =>
+      Boolean(
+        p?.powerOn &&
+          p.outputOn &&
+          isValidAnalogHole(p.ch1PosHole) &&
+          isValidAnalogHole(p.ch1NegHole)
+      )
   );
-  const hasPsuCh2 = Boolean(
-    psu?.powerOn &&
-      psu.outputOn &&
-      isValidAnalogHole(psu.ch2PosHole) &&
-      isValidAnalogHole(psu.ch2NegHole)
+  const activePsuCh2s = allPsus.filter(
+    (p): p is PowerSupplyConfig =>
+      Boolean(
+        p?.powerOn &&
+          p.outputOn &&
+          isValidAnalogHole(p.ch2PosHole) &&
+          isValidAnalogHole(p.ch2NegHole)
+      )
   );
-  if (batteries.length === 0 && !hasFgDc && !hasPsuCh1 && !hasPsuCh2) {
+  if (
+    batteries.length === 0 &&
+    activeFgs.length === 0 &&
+    activePsuCh1s.length === 0 &&
+    activePsuCh2s.length === 0
+  ) {
     return {
       ledGlows: {},
       getNodeVoltage: () => null,
       nodeVoltages: {},
       psuCh1Amps: 0,
       psuCh2Amps: 0,
+      extraPsuAmps: extraPsus.map(() => ({ ch1: 0, ch2: 0 })),
       shortWarning: null,
     };
   }
@@ -770,11 +818,11 @@ export function solveAnalogDcCircuit(
   const refNet =
     batteries.length > 0
       ? uf.find(normalizeAnalogNode(analogPinToNodeId(batteries[0].pins[1])))
-      : hasPsuCh1
-        ? uf.find(normalizeAnalogNode(psu!.ch1NegHole!))
-        : hasPsuCh2
-          ? uf.find(normalizeAnalogNode(psu!.ch2NegHole!))
-          : uf.find(normalizeAnalogNode(fg!.gndHole!));
+      : activePsuCh1s.length > 0
+        ? uf.find(normalizeAnalogNode(activePsuCh1s[0].ch1NegHole!))
+        : activePsuCh2s.length > 0
+          ? uf.find(normalizeAnalogNode(activePsuCh2s[0].ch2NegHole!))
+          : uf.find(normalizeAnalogNode(activeFgs[0].gndHole!));
 
   const nodeIndex = new Map<string, number>();
   const getIdx = (net: string): number => {
@@ -792,17 +840,17 @@ export function solveAnalogDcCircuit(
       getIdx(uf.find(normalizeAnalogNode(analogPinToNodeId(pin))));
     }
   }
-  if (hasFgDc && fg?.outHole && fg.gndHole) {
-    getIdx(uf.find(normalizeAnalogNode(fg.outHole)));
-    getIdx(uf.find(normalizeAnalogNode(fg.gndHole)));
+  for (const f of activeFgs) {
+    getIdx(uf.find(normalizeAnalogNode(f.outHole!)));
+    getIdx(uf.find(normalizeAnalogNode(f.gndHole!)));
   }
-  if (hasPsuCh1 && psu?.ch1PosHole && psu.ch1NegHole) {
-    getIdx(uf.find(normalizeAnalogNode(psu.ch1PosHole)));
-    getIdx(uf.find(normalizeAnalogNode(psu.ch1NegHole)));
+  for (const p of activePsuCh1s) {
+    getIdx(uf.find(normalizeAnalogNode(p.ch1PosHole!)));
+    getIdx(uf.find(normalizeAnalogNode(p.ch1NegHole!)));
   }
-  if (hasPsuCh2 && psu?.ch2PosHole && psu.ch2NegHole) {
-    getIdx(uf.find(normalizeAnalogNode(psu.ch2PosHole)));
-    getIdx(uf.find(normalizeAnalogNode(psu.ch2NegHole)));
+  for (const p of activePsuCh2s) {
+    getIdx(uf.find(normalizeAnalogNode(p.ch2PosHole!)));
+    getIdx(uf.find(normalizeAnalogNode(p.ch2NegHole!)));
   }
   if (extraShunt) {
     getIdx(uf.find(normalizeAnalogNode(extraShunt.a)));
@@ -864,23 +912,23 @@ export function solveAnalogDcCircuit(
       addNortonSource(netPos, netNeg, BATTERY_VOLTS[bat.defId], 0.5);
     }
 
-    if (hasFgDc && fg?.outHole && fg.gndHole) {
-      const netOut = uf.find(normalizeAnalogNode(fg.outHole));
-      const netGnd = uf.find(normalizeAnalogNode(fg.gndHole));
-      const rInt = fg.load50Ohm ? 50 : 0.5;
-      addNortonSource(netOut, netGnd, fg.dcOffsetV, rInt);
+    for (const f of activeFgs) {
+      const netOut = uf.find(normalizeAnalogNode(f.outHole!));
+      const netGnd = uf.find(normalizeAnalogNode(f.gndHole!));
+      const rInt = f.load50Ohm ? 50 : 0.5;
+      addNortonSource(netOut, netGnd, f.dcOffsetV, rInt);
     }
 
-    if (hasPsuCh1 && psu?.ch1PosHole && psu.ch1NegHole) {
-      const netPos = uf.find(normalizeAnalogNode(psu.ch1PosHole));
-      const netNeg = uf.find(normalizeAnalogNode(psu.ch1NegHole));
-      addNortonSource(netPos, netNeg, psu.ch1Volts, 0.05);
+    for (const p of activePsuCh1s) {
+      const netPos = uf.find(normalizeAnalogNode(p.ch1PosHole!));
+      const netNeg = uf.find(normalizeAnalogNode(p.ch1NegHole!));
+      addNortonSource(netPos, netNeg, p.ch1Volts, 0.05);
     }
 
-    if (hasPsuCh2 && psu?.ch2PosHole && psu.ch2NegHole) {
-      const netPos = uf.find(normalizeAnalogNode(psu.ch2PosHole));
-      const netNeg = uf.find(normalizeAnalogNode(psu.ch2NegHole));
-      addNortonSource(netPos, netNeg, psu.ch2Volts, 0.05);
+    for (const p of activePsuCh2s) {
+      const netPos = uf.find(normalizeAnalogNode(p.ch2PosHole!));
+      const netNeg = uf.find(normalizeAnalogNode(p.ch2NegHole!));
+      addNortonSource(netPos, netNeg, p.ch2Volts, 0.05);
     }
 
     for (const comp of validComponents) {
@@ -1026,23 +1074,38 @@ export function solveAnalogDcCircuit(
     return lastVoltages[idx] ?? null;
   };
 
-  let psuCh1Amps = 0;
-  if (hasPsuCh1 && psu?.ch1PosHole && psu.ch1NegHole) {
-    const vp = getNodeVoltage(psu.ch1PosHole);
-    const vn = getNodeVoltage(psu.ch1NegHole);
-    if (vp !== null && vn !== null) {
-      psuCh1Amps = Math.max(0, Math.abs(psu.ch1Volts - (vp - vn)) / 0.05);
+  const calcPsuAmps = (p?: PowerSupplyConfig): { ch1: number; ch2: number } => {
+    let ch1 = 0;
+    let ch2 = 0;
+    if (
+      p?.powerOn &&
+      p.outputOn &&
+      isValidAnalogHole(p.ch1PosHole) &&
+      isValidAnalogHole(p.ch1NegHole)
+    ) {
+      const vp = getNodeVoltage(p.ch1PosHole!);
+      const vn = getNodeVoltage(p.ch1NegHole!);
+      if (vp !== null && vn !== null) {
+        ch1 = Math.max(0, Math.abs(p.ch1Volts - (vp - vn)) / 0.05);
+      }
     }
-  }
+    if (
+      p?.powerOn &&
+      p.outputOn &&
+      isValidAnalogHole(p.ch2PosHole) &&
+      isValidAnalogHole(p.ch2NegHole)
+    ) {
+      const vp = getNodeVoltage(p.ch2PosHole!);
+      const vn = getNodeVoltage(p.ch2NegHole!);
+      if (vp !== null && vn !== null) {
+        ch2 = Math.max(0, Math.abs(p.ch2Volts - (vp - vn)) / 0.05);
+      }
+    }
+    return { ch1, ch2 };
+  };
 
-  let psuCh2Amps = 0;
-  if (hasPsuCh2 && psu?.ch2PosHole && psu.ch2NegHole) {
-    const vp = getNodeVoltage(psu.ch2PosHole);
-    const vn = getNodeVoltage(psu.ch2NegHole);
-    if (vp !== null && vn !== null) {
-      psuCh2Amps = Math.max(0, Math.abs(psu.ch2Volts - (vp - vn)) / 0.05);
-    }
-  }
+  const primaryAmps = calcPsuAmps(psu);
+  const extraPsuAmps = extraPsus.map(calcPsuAmps);
 
   const nodeVoltages: Record<string, number> = { [refNet]: 0 };
   for (const [net, idx] of nodeIndex.entries()) {
@@ -1057,14 +1120,13 @@ export function solveAnalogDcCircuit(
       shortWarning = 'Short circuit across battery terminals!';
     }
   }
-  if (
-    hasPsuCh1 &&
-    psu?.ch1PosHole &&
-    psu.ch1NegHole &&
-    uf.find(normalizeAnalogNode(psu.ch1PosHole)) ===
-      uf.find(normalizeAnalogNode(psu.ch1NegHole))
-  ) {
-    shortWarning = 'Short circuit across PSU CH1 terminals!';
+  for (const p of activePsuCh1s) {
+    if (
+      uf.find(normalizeAnalogNode(p.ch1PosHole!)) ===
+      uf.find(normalizeAnalogNode(p.ch1NegHole!))
+    ) {
+      shortWarning = 'Short circuit across PSU CH1 terminals!';
+    }
   }
 
   return {
@@ -1072,8 +1134,9 @@ export function solveAnalogDcCircuit(
     getNodeVoltage,
     nodeVoltages,
     refNet,
-    psuCh1Amps,
-    psuCh2Amps,
+    psuCh1Amps: primaryAmps.ch1,
+    psuCh2Amps: primaryAmps.ch2,
+    extraPsuAmps,
     shortWarning,
   };
 }

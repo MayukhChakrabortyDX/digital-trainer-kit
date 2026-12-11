@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type {
   MultimeterMode,
   MultimeterReading,
@@ -16,42 +16,28 @@ const MODES: { id: MultimeterMode; short: string; angle: number; title: string }
   { id: 'HZ', short: 'Hz', angle: 126, title: 'Frequency / Duty Cycle' },
 ];
 
-function formatHoleShort(nodeId: string | null): string {
-  if (!nodeId) return 'OPEN';
-  const [b, r, c] = nodeId.split(':');
-  return `${b.toUpperCase()} ${r}${c}`;
-}
-
 interface MultimeterInstrumentProps {
   isOpen: boolean;
   onClose: () => void;
-  onMove?: () => void;
   mode: MultimeterMode;
   subMode: MultimeterSubMode;
   onChangeMode: (mode: MultimeterMode) => void;
   onToggleSubMode: () => void;
   reading: MultimeterReading;
-  redProbe: string | null;
-  comProbe: string | null;
-  wireStart: string | null;
-  onStartProbeWire: (jackId: 'dmm:red' | 'dmm:com') => void;
-  onClearProbes: () => void;
+  labelSuffix?: string;
+  initialPos?: { x: number; y: number };
 }
 
 export const MultimeterInstrument: React.FC<MultimeterInstrumentProps> = ({
   isOpen,
   onClose,
-  onMove,
   mode,
   subMode,
   onChangeMode,
   onToggleSubMode,
   reading,
-  redProbe,
-  comProbe,
-  wireStart,
-  onStartProbeWire,
-  onClearProbes,
+  labelSuffix = '',
+  initialPos = { x: 980, y: 100 },
 }) => {
   const [heldReading, setHeldReading] = useState<MultimeterReading | null>(null);
   const [relBase, setRelBase] = useState<number | null>(null);
@@ -59,7 +45,7 @@ export const MultimeterInstrument: React.FC<MultimeterInstrumentProps> = ({
   const [peakStats, setPeakStats] = useState<{ min: number; max: number } | null>(
     null
   );
-  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 980, y: 100 });
+  const [pos, setPos] = useState<{ x: number; y: number }>(initialPos);
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -132,10 +118,6 @@ export const MultimeterInstrument: React.FC<MultimeterInstrumentProps> = ({
       window.removeEventListener('mouseup', onUp);
     };
   }, []);
-
-  useLayoutEffect(() => {
-    onMove?.();
-  }, [pos, isOpen, onMove]);
 
   // Track MIN/MAX peaks when minMaxMode is active
   const liveVal = reading.numericValue;
@@ -216,17 +198,23 @@ export const MultimeterInstrument: React.FC<MultimeterInstrumentProps> = ({
       title="Drag multimeter body to move"
     >
       <div className="dmm-holster">
-        <button
-          type="button"
-          className="dmm-close-pill"
-          onClick={onClose}
-          title="Close multimeter"
-          aria-label="Close multimeter"
-        >
-          ✕
-        </button>
-
         <div className="dmm-body">
+          <div className="dds-top-bar">
+            <div className="dds-brand-group">
+              <span className="dds-brand">UIT-TECH</span>
+              <span className="dds-model">DMM-350{labelSuffix ? ` ${labelSuffix}` : ''}</span>
+            </div>
+            <button
+              type="button"
+              className="dds-close-btn"
+              onClick={onClose}
+              title={`Close Multimeter${labelSuffix ? ` ${labelSuffix}` : ''}`}
+              aria-label={`Close Multimeter${labelSuffix ? ` ${labelSuffix}` : ''}`}
+            >
+              ✕
+            </button>
+          </div>
+
           {/* Top Recessed Backlit LCD + 20-Segment Bargraph */}
           <div className={`dmm-lcd ${mode === 'OFF' ? 'off' : ''}`}>
             <div className="dmm-lcd-top">
@@ -266,7 +254,10 @@ export const MultimeterInstrument: React.FC<MultimeterInstrumentProps> = ({
                   />
                 ))}
               </div>
-              <span className="dmm-lcd-sub">{shown.subLabel}</span>
+              <span className="dmm-lcd-sub">
+                {labelSuffix ? `${labelSuffix} • ` : ''}
+                {shown.subLabel}
+              </span>
             </div>
           </div>
 
@@ -394,54 +385,6 @@ export const MultimeterInstrument: React.FC<MultimeterInstrumentProps> = ({
               </span>
             </button>
           </div>
-
-          {/* Bottom 3 Banana Jacks (10A | COM | VΩHz) */}
-          <div className="dmm-jacks-row">
-            <div className="dmm-jack-slot" title="10A Fused Input">
-              <span className="dmm-jack-socket">
-                <span className="dmm-jack-inner" />
-              </span>
-              <span className="dmm-jack-lbl">10A</span>
-            </div>
-
-            <button
-              type="button"
-              data-node-id="dmm:com"
-              className={`dmm-jack-btn com ${wireStart === 'dmm:com' ? 'armed' : ''}`}
-              onClick={() => onStartProbeWire('dmm:com')}
-              title={`COM (−) Probe: ${formatHoleShort(comProbe)} • Click then click any breadboard hole`}
-            >
-              <span className="dmm-shroud-plug com" data-probe-plug="dmm:com">
-                <span className="dmm-plug-grip" />
-              </span>
-              <span className="dmm-jack-lbl">COM</span>
-              <span className="dmm-jack-node">{formatHoleShort(comProbe)}</span>
-            </button>
-
-            <button
-              type="button"
-              data-node-id="dmm:red"
-              className={`dmm-jack-btn red ${wireStart === 'dmm:red' ? 'armed' : ''}`}
-              onClick={() => onStartProbeWire('dmm:red')}
-              title={`V·Ω·Hz (+) Probe: ${formatHoleShort(redProbe)} • Click then click any breadboard hole`}
-            >
-              <span className="dmm-shroud-plug red" data-probe-plug="dmm:red">
-                <span className="dmm-plug-grip" />
-              </span>
-              <span className="dmm-jack-lbl">VΩHz</span>
-              <span className="dmm-jack-node">{formatHoleShort(redProbe)}</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className="dmm-clr-probes"
-            onClick={onClearProbes}
-            disabled={!redProbe && !comProbe}
-            title="Detach Multimeter probes"
-          >
-            DETACH PROBES
-          </button>
         </div>
       </div>
     </div>

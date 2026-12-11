@@ -30,15 +30,11 @@ import {
   isRailRow,
 } from './data/breadboardGeometry';
 import { getAnalogComponentDef } from './data/components';
-import {
-  evaluateMultimeter,
-  solveAnalogDcCircuit,
-} from './engine/analogSolver';
 import type {
   MultimeterMode,
   MultimeterSubMode,
 } from './engine/analogSolver';
-import { sampleScopeChannel } from './engine/oscilloscopeEngine';
+import { useAnalogDcWorker } from './engine/useAnalogWorker';
 import type { ScopeConfig } from './engine/oscilloscopeEngine';
 import './styles/analog.css';
 import type {
@@ -137,7 +133,6 @@ export function AnalogTrainerPage() {
 
   // Standalone Oscilloscope State
   const [oscOpen, setOscOpen] = useState<boolean>(false);
-  const [scopePhaseSec, setScopePhaseSec] = useState<number>(0);
   const [scopeConfig, setScopeConfig] = useState<ScopeConfig>({
     running: true,
     timePerDivSec: 250e-6,
@@ -165,7 +160,7 @@ export function AnalogTrainerPage() {
   const [psuOpen, setPsuOpen] = useState<boolean>(false);
   const [psuConfig, setPsuConfig] = useState<PowerSupplyConfig>({
     powerOn: true,
-    outputOn: false,
+    outputOn: true,
     activeChannel: 'CH1',
     trackingMode: 'INDEP',
     ocpEnabled: false,
@@ -716,98 +711,79 @@ export function AnalogTrainerPage() {
     handlePlaceComponent(defId, hole.row, hole.startCol, board);
   };
 
-  const dcSolution = useMemo(
-    () =>
-      solveAnalogDcCircuit(
-        placedComponents,
-        wires,
-        undefined,
-        fgConfig,
-        psuConfig
-      ),
-    [placedComponents, wires, fgConfig, psuConfig]
-  );
-
-  const dmmReading = useMemo(
-    () =>
-      evaluateMultimeter(
-        dmmMode,
-        redProbe,
-        comProbe,
-        placedComponents,
-        wires,
-        dmmSubMode,
-        fgConfig,
-        psuConfig
-      ),
-    [dmmMode, dmmSubMode, redProbe, comProbe, placedComponents, wires, fgConfig, psuConfig]
-  );
-
-  // Oscilloscope live sweep animation when running
-  useEffect(() => {
-    if (!oscOpen || !scopeConfig.running) return;
-    const timer = window.setInterval(() => {
-      setScopePhaseSec((p) => p + scopeConfig.timePerDivSec * 0.15);
-    }, 60);
-    return () => window.clearInterval(timer);
-  }, [oscOpen, scopeConfig.running, scopeConfig.timePerDivSec]);
-
-  const ch1Trace = useMemo(
-    () =>
-      sampleScopeChannel(
-        scopeConfig.ch1,
-        scopeConfig.gndHole,
-        scopeConfig.timePerDivSec,
-        scopePhaseSec,
-        placedComponents,
-        wires,
-        fgConfig
-      ),
-    [
-      scopeConfig.ch1,
-      scopeConfig.gndHole,
-      scopeConfig.timePerDivSec,
-      scopePhaseSec,
-      placedComponents,
-      wires,
-      fgConfig,
-    ]
-  );
-
-  const ch2Trace = useMemo(
-    () =>
-      sampleScopeChannel(
-        scopeConfig.ch2,
-        scopeConfig.gndHole,
-        scopeConfig.timePerDivSec,
-        scopePhaseSec,
-        placedComponents,
-        wires,
-        fgConfig
-      ),
-    [
-      scopeConfig.ch2,
-      scopeConfig.gndHole,
-      scopeConfig.timePerDivSec,
-      scopePhaseSec,
-      placedComponents,
-      wires,
-      fgConfig,
-    ]
-  );
+  const dcSolution = useAnalogDcWorker({
+    components: placedComponents,
+    wires,
+    fg: fgConfig,
+    psu: psuConfig,
+    dmmMode,
+    dmmSubMode,
+    redProbe,
+    comProbe,
+  });
+  const dmmReading = dcSolution.dmmReading;
 
   const handleDmmMove = useCallback(() => {
     setProbeMoveTick((t) => t + 1);
   }, []);
 
-  const movingPreview = movingState
-    ? {
-        id: movingState.id,
-        defId: movingState.defId,
-        pins: movingState.nextPins,
-        moved: movingState.moved,
-      }
-    : null;
+  type ProbeKind =
+    | 'red'
+    | 'com'
+    | 'fg-out'
+    | 'fg-gnd'
+    | 'osc-ch1'
+    | 'osc-ch2'
+    | 'osc-gnd'
+    | 'psu-ch1-pos'
+    | 'psu-ch1-neg'
+    | 'psu-ch2-pos'
+    | 'psu-ch2-neg';
+
+  const handleStartMoveProbe = useCallback((p: ProbeKind) => {
+    setMovingProbe(p);
+  }, []);
+
+  const handleDetachProbe = useCallback((p: ProbeKind) => {
+    if (p === 'red') setRedProbe(null);
+    else if (p === 'com') setComProbe(null);
+    else if (p === 'fg-out')
+      setFgConfig((prev) => ({ ...prev, outHole: null }));
+    else if (p === 'fg-gnd')
+      setFgConfig((prev) => ({ ...prev, gndHole: null }));
+    else if (p === 'osc-ch1')
+      setScopeConfig((prev) => ({
+        ...prev,
+        ch1: { ...prev.ch1, probeHole: null },
+      }));
+    else if (p === 'osc-ch2')
+      setScopeConfig((prev) => ({
+        ...prev,
+        ch2: { ...prev.ch2, probeHole: null },
+      }));
+    else if (p === 'osc-gnd')
+      setScopeConfig((prev) => ({ ...prev, gndHole: null }));
+    else if (p === 'psu-ch1-pos')
+      setPsuConfig((prev) => ({ ...prev, ch1PosHole: null }));
+    else if (p === 'psu-ch1-neg')
+      setPsuConfig((prev) => ({ ...prev, ch1NegHole: null }));
+    else if (p === 'psu-ch2-pos')
+      setPsuConfig((prev) => ({ ...prev, ch2PosHole: null }));
+    else setPsuConfig((prev) => ({ ...prev, ch2NegHole: null }));
+  }, []);
+
+  const movingPreview = useMemo(
+    () =>
+      movingState
+        ? {
+            id: movingState.id,
+            defId: movingState.defId,
+            pins: movingState.nextPins,
+            moved: movingState.moved,
+          }
+        : null,
+    [movingState]
+  );
 
   return (
     <DndContext
@@ -899,34 +875,8 @@ export function AnalogTrainerPage() {
                 onStartMoveComponent={handleStartMoveComponent}
                 onSelectComponent={setSelectedCompId}
                 onRemoveComponent={handleRemoveComponent}
-                onStartMoveProbe={(p) => setMovingProbe(p)}
-                onDetachProbe={(p) => {
-                  if (p === 'red') setRedProbe(null);
-                  else if (p === 'com') setComProbe(null);
-                  else if (p === 'fg-out')
-                    setFgConfig((prev) => ({ ...prev, outHole: null }));
-                  else if (p === 'fg-gnd')
-                    setFgConfig((prev) => ({ ...prev, gndHole: null }));
-                  else if (p === 'osc-ch1')
-                    setScopeConfig((prev) => ({
-                      ...prev,
-                      ch1: { ...prev.ch1, probeHole: null },
-                    }));
-                  else if (p === 'osc-ch2')
-                    setScopeConfig((prev) => ({
-                      ...prev,
-                      ch2: { ...prev.ch2, probeHole: null },
-                    }));
-                  else if (p === 'osc-gnd')
-                    setScopeConfig((prev) => ({ ...prev, gndHole: null }));
-                  else if (p === 'psu-ch1-pos')
-                    setPsuConfig((prev) => ({ ...prev, ch1PosHole: null }));
-                  else if (p === 'psu-ch1-neg')
-                    setPsuConfig((prev) => ({ ...prev, ch1NegHole: null }));
-                  else if (p === 'psu-ch2-pos')
-                    setPsuConfig((prev) => ({ ...prev, ch2PosHole: null }));
-                  else setPsuConfig((prev) => ({ ...prev, ch2NegHole: null }));
-                }}
+                onStartMoveProbe={handleStartMoveProbe}
+                onDetachProbe={handleDetachProbe}
               />
               <AnalogBreadboard
                 board={2}
@@ -955,34 +905,8 @@ export function AnalogTrainerPage() {
                 onStartMoveComponent={handleStartMoveComponent}
                 onSelectComponent={setSelectedCompId}
                 onRemoveComponent={handleRemoveComponent}
-                onStartMoveProbe={(p) => setMovingProbe(p)}
-                onDetachProbe={(p) => {
-                  if (p === 'red') setRedProbe(null);
-                  else if (p === 'com') setComProbe(null);
-                  else if (p === 'fg-out')
-                    setFgConfig((prev) => ({ ...prev, outHole: null }));
-                  else if (p === 'fg-gnd')
-                    setFgConfig((prev) => ({ ...prev, gndHole: null }));
-                  else if (p === 'osc-ch1')
-                    setScopeConfig((prev) => ({
-                      ...prev,
-                      ch1: { ...prev.ch1, probeHole: null },
-                    }));
-                  else if (p === 'osc-ch2')
-                    setScopeConfig((prev) => ({
-                      ...prev,
-                      ch2: { ...prev.ch2, probeHole: null },
-                    }));
-                  else if (p === 'osc-gnd')
-                    setScopeConfig((prev) => ({ ...prev, gndHole: null }));
-                  else if (p === 'psu-ch1-pos')
-                    setPsuConfig((prev) => ({ ...prev, ch1PosHole: null }));
-                  else if (p === 'psu-ch1-neg')
-                    setPsuConfig((prev) => ({ ...prev, ch1NegHole: null }));
-                  else if (p === 'psu-ch2-pos')
-                    setPsuConfig((prev) => ({ ...prev, ch2PosHole: null }));
-                  else setPsuConfig((prev) => ({ ...prev, ch2NegHole: null }));
-                }}
+                onStartMoveProbe={handleStartMoveProbe}
+                onDetachProbe={handleDetachProbe}
               />
             </div>
 
@@ -1138,8 +1062,10 @@ export function AnalogTrainerPage() {
         onMove={handleDmmMove}
         config={scopeConfig}
         onChange={setScopeConfig}
-        ch1Trace={ch1Trace}
-        ch2Trace={ch2Trace}
+        placedComponents={placedComponents}
+        wires={wires}
+        fgConfig={fgConfig}
+        psuConfig={psuConfig}
         wireStart={wireStart}
         onStartProbeWire={(jackId) => {
           setPlacingDefId(null);

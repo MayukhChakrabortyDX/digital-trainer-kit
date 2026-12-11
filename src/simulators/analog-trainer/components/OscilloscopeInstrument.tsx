@@ -1,10 +1,14 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { JumperWire } from '../../ic-trainer/types/trainer';
 import type {
   ScopeChannelConfig,
-  ScopeChannelTrace,
   ScopeConfig,
   ScopeCoupling,
 } from '../engine/oscilloscopeEngine';
+import { useAnalogScopeWorker } from '../engine/useAnalogWorker';
+import type { PlacedAnalogComponent } from '../types/analog';
+import type { FunctionGeneratorConfig } from './FunctionGeneratorInstrument';
+import type { PowerSupplyConfig } from './PowerSupplyInstrument';
 
 const TIME_STEPS: { sec: number; label: string }[] = [
   { sec: 10e-6, label: '10µs' },
@@ -64,8 +68,10 @@ interface OscilloscopeInstrumentProps {
   onMove?: () => void;
   config: ScopeConfig;
   onChange: (next: ScopeConfig) => void;
-  ch1Trace: ScopeChannelTrace;
-  ch2Trace: ScopeChannelTrace;
+  placedComponents: PlacedAnalogComponent[];
+  wires: JumperWire[];
+  fgConfig: FunctionGeneratorConfig;
+  psuConfig: PowerSupplyConfig;
   wireStart: string | null;
   onStartProbeWire: (jackId: 'osc:ch1' | 'osc:ch2' | 'osc:gnd') => void;
   onClearProbes: () => void;
@@ -77,8 +83,10 @@ export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
   onMove,
   config,
   onChange,
-  ch1Trace,
-  ch2Trace,
+  placedComponents,
+  wires,
+  fgConfig,
+  psuConfig,
   wireStart,
   onStartProbeWire,
   onClearProbes,
@@ -86,6 +94,7 @@ export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
   const [pos, setPos] = useState<{ x: number; y: number }>({ x: 480, y: 370 });
   const [activeCh, setActiveCh] = useState<'ch1' | 'ch2'>('ch1');
   const [menuTab, setMenuTab] = useState<string>('DISPLAY');
+  const [scopePhaseSec, setScopePhaseSec] = useState<number>(0);
   const [knobDeg, setKnobDeg] = useState<Record<KnobKind, number>>({
     vpos: 0,
     volts: 0,
@@ -193,6 +202,26 @@ export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
   useLayoutEffect(() => {
     onMove?.();
   }, [pos, isOpen, onMove]);
+
+  const hasAcSignal = Boolean(fgConfig.outputOn && fgConfig.outHole && fgConfig.gndHole);
+
+  useEffect(() => {
+    if (!isOpen || !config.running || !hasAcSignal) return;
+    const timer = window.setInterval(() => {
+      setScopePhaseSec((p) => p + config.timePerDivSec * 0.15);
+    }, 60);
+    return () => window.clearInterval(timer);
+  }, [isOpen, config.running, config.timePerDivSec, hasAcSignal]);
+
+  const { ch1Trace, ch2Trace } = useAnalogScopeWorker({
+    enabled: isOpen,
+    components: placedComponents,
+    wires,
+    fg: fgConfig,
+    psu: psuConfig,
+    scope: config,
+    phaseShiftSec: scopePhaseSec,
+  });
 
   if (!isOpen) return null;
 
@@ -527,15 +556,15 @@ export const OscilloscopeInstrument: React.FC<OscilloscopeInstrumentProps> = ({
                   {activeCh.toUpperCase()} ({actCfg.voltsPerDiv}V/div)
                 </strong>
               </span>
-              {(config.ch1.probeHole || config.ch2.probeHole || config.gndHole) && (
-                <button
-                  type="button"
-                  className="dmm-clr-probes dso-detach-btn"
-                  onClick={onClearProbes}
-                >
-                  DETACH PROBES
-                </button>
-              )}
+              <button
+                type="button"
+                className="dmm-clr-probes dso-detach-btn"
+                onClick={onClearProbes}
+                disabled={!config.ch1.probeHole && !config.ch2.probeHole && !config.gndHole}
+                title="Detach Oscilloscope probes"
+              >
+                DETACH PROBES
+              </button>
             </div>
           </div>
 

@@ -433,15 +433,15 @@ export const MultimeterInstrument: React.FC<MultimeterInstrumentProps> = ({
             </button>
           </div>
 
-          {(redProbe || comProbe) && (
-            <button
-              type="button"
-              className="dmm-clr-probes"
-              onClick={onClearProbes}
-            >
-              DETACH PROBES
-            </button>
-          )}
+          <button
+            type="button"
+            className="dmm-clr-probes"
+            onClick={onClearProbes}
+            disabled={!redProbe && !comProbe}
+            title="Detach Multimeter probes"
+          >
+            DETACH PROBES
+          </button>
         </div>
       </div>
     </div>

@@ -24,7 +24,7 @@ export interface MultimeterReading {
   continuityBeep?: boolean;
 }
 
-const RESISTANCE_OHMS: Record<string, number> = {
+export const RESISTANCE_OHMS: Record<string, number> = {
   'r-100': 100,
   'r-470': 470,
   'r-1k': 1000,
@@ -32,19 +32,19 @@ const RESISTANCE_OHMS: Record<string, number> = {
   'r-10k': 10000,
 };
 
-const CAPACITANCE_FARADS: Record<string, number> = {
+export const CAPACITANCE_FARADS: Record<string, number> = {
   'c-100n': 100e-9,
   'c-10u': 10e-6,
   'c-100u': 100e-6,
 };
 
-const BATTERY_VOLTS: Record<string, number> = {
+export const BATTERY_VOLTS: Record<string, number> = {
   'bat-1v5': 1.5,
   'bat-5v': 5.0,
   'bat-9v': 9.0,
 };
 
-const DIODE_VF: Record<string, number> = {
+export const DIODE_VF: Record<string, number> = {
   'd-1n4007': 0.7,
   'd-1n4148': 0.62,
   'd-zener': 0.72,
@@ -54,11 +54,31 @@ const DIODE_VF: Record<string, number> = {
   'led-blue': 3.0,
 };
 
+const VALID_TERM_ROWS = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']);
+const VALID_RAIL_ROWS = new Set(['top+', 'top-', 'bot+', 'bot-']);
+
+/** Validates that a breadboard hole ID (`bb1:row:col`) refers to a physical socket. */
+export function isValidAnalogHole(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  const parts = raw.split(':');
+  if (parts.length !== 3) return false;
+  const [boardStr, row, colStr] = parts;
+  if (boardStr !== 'bb1' && boardStr !== 'bb2') return false;
+  const col = Number(colStr);
+  if (!Number.isInteger(col)) return false;
+  if (VALID_TERM_ROWS.has(row)) return col >= 1 && col <= 50;
+  if (VALID_RAIL_ROWS.has(row)) return col >= 1 && col <= 40;
+  return false;
+}
+
 export interface AnalogCircuitSolution {
   ledGlows: Record<string, number>;
   getNodeVoltage: (holeId: string) => number | null;
+  nodeVoltages?: Record<string, number>;
+  refNet?: string;
   psuCh1Amps?: number;
   psuCh2Amps?: number;
+  shortWarning?: string | null;
 }
 
 export function analogPinToNodeId(pin: AnalogPinPos): string {
@@ -81,7 +101,7 @@ export function normalizeAnalogNode(raw: string): string {
   return raw;
 }
 
-class UnionFind {
+export class UnionFind {
   private parent = new Map<string, string>();
 
   find(x: string): string {
@@ -109,7 +129,7 @@ class UnionFind {
   }
 }
 
-function solveLinearSystem(A: number[][], b: number[]): number[] | null {
+export function solveLinearSystem(A: number[][], b: number[]): number[] | null {
   const n = b.length;
   if (n === 0) return [];
   const M = A.map((row, i) => [...row, b[i]]);
@@ -614,21 +634,59 @@ export function evaluateMultimeter(
 
   let dv = 0;
   if (isAc) {
-    // Compute AC RMS when probes span the active Function Generator output
+    // Compute AC RMS when probes span the active Function Generator output (direct or through divider/RC)
     if (fg?.outputOn && fg.outHole && fg.gndHole) {
       const nOut = uf.find(normalizeAnalogNode(fg.outHole));
       const nGnd = uf.find(normalizeAnalogNode(fg.gndHole));
+      let acGain = 0;
       if (
         (nOut === netRed && nGnd === netCom) ||
         (nOut === netCom && nGnd === netRed)
       ) {
-        const vPeak = fg.amplitudeVpp / 2;
+        acGain = 1;
+      } else if (
+        (netCom === nGnd && netRed !== nGnd) ||
+        (netRed === nGnd && netCom !== nGnd)
+      ) {
+        const probeNet = netCom === nGnd ? netRed : netCom;
+        let rSeries = 0;
+        let rShunt = 0;
+        let cShunt = 0;
+        for (const comp of components) {
+          if (comp.pins.length < 2) continue;
+          const p0 = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[0])));
+          const p1 = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[1])));
+          if (comp.defId in RESISTANCE_OHMS) {
+            const r = RESISTANCE_OHMS[comp.defId];
+            if ((p0 === nOut && p1 === probeNet) || (p1 === nOut && p0 === probeNet)) {
+              rSeries = rSeries === 0 ? r : (rSeries * r) / (rSeries + r);
+            } else if ((p0 === probeNet && p1 === nGnd) || (p1 === probeNet && p0 === nGnd)) {
+              rShunt = rShunt === 0 ? r : (rShunt * r) / (rShunt + r);
+            }
+          } else if (comp.defId in CAPACITANCE_FARADS) {
+            const c = CAPACITANCE_FARADS[comp.defId];
+            if ((p0 === probeNet && p1 === nGnd) || (p1 === probeNet && p0 === nGnd)) {
+              cShunt += c;
+            }
+          }
+        }
+        if (rSeries > 0 && rShunt > 0) {
+          acGain = rShunt / (rSeries + rShunt);
+        } else if (rSeries > 0 && cShunt > 0) {
+          const omega = 2 * Math.PI * fg.frequencyHz;
+          const rc = rSeries * cShunt;
+          acGain = 1 / Math.sqrt(1 + (omega * rc) ** 2);
+        }
+      }
+
+      if (acGain > 0) {
+        const vPeak = (fg.amplitudeVpp / 2) * acGain;
         if (fg.waveform === 'SQUARE') {
           dv = vPeak;
         } else if (fg.waveform === 'TRIANGLE' || fg.waveform === 'SAWTOOTH') {
           dv = vPeak / Math.sqrt(3);
         } else if (fg.waveform === 'PULSE') {
-          dv = fg.amplitudeVpp * Math.sqrt(fg.dutyPercent / 100);
+          dv = fg.amplitudeVpp * acGain * Math.sqrt(fg.dutyPercent / 100);
         } else {
           dv = vPeak / Math.SQRT2;
         }
@@ -671,21 +729,41 @@ export function solveAnalogDcCircuit(
 ): AnalogCircuitSolution {
   const uf = new UnionFind();
   for (const w of wires) {
+    if (!isValidAnalogHole(w.from) || !isValidAnalogHole(w.to)) continue;
     uf.union(normalizeAnalogNode(w.from), normalizeAnalogNode(w.to));
   }
 
-  const batteries = components.filter(
+  const validComponents = components.filter((c) =>
+    c.pins.every((p) => isValidAnalogHole(analogPinToNodeId(p)))
+  );
+
+  const batteries = validComponents.filter(
     (c) => c.pins.length >= 2 && c.defId in BATTERY_VOLTS
   );
-  const hasFgDc = Boolean(fg?.outputOn && fg.outHole && fg.gndHole);
+  const hasFgDc = Boolean(
+    fg?.outputOn && isValidAnalogHole(fg.outHole) && isValidAnalogHole(fg.gndHole)
+  );
   const hasPsuCh1 = Boolean(
-    psu?.powerOn && psu.outputOn && psu.ch1PosHole && psu.ch1NegHole
+    psu?.powerOn &&
+      psu.outputOn &&
+      isValidAnalogHole(psu.ch1PosHole) &&
+      isValidAnalogHole(psu.ch1NegHole)
   );
   const hasPsuCh2 = Boolean(
-    psu?.powerOn && psu.outputOn && psu.ch2PosHole && psu.ch2NegHole
+    psu?.powerOn &&
+      psu.outputOn &&
+      isValidAnalogHole(psu.ch2PosHole) &&
+      isValidAnalogHole(psu.ch2NegHole)
   );
   if (batteries.length === 0 && !hasFgDc && !hasPsuCh1 && !hasPsuCh2) {
-    return { ledGlows: {}, getNodeVoltage: () => null, psuCh1Amps: 0, psuCh2Amps: 0 };
+    return {
+      ledGlows: {},
+      getNodeVoltage: () => null,
+      nodeVoltages: {},
+      psuCh1Amps: 0,
+      psuCh2Amps: 0,
+      shortWarning: null,
+    };
   }
 
   // Use first battery's negative terminal, PSU negative, or FG GND as global 0V reference
@@ -709,7 +787,7 @@ export function solveAnalogDcCircuit(
     return idx;
   };
 
-  for (const comp of components) {
+  for (const comp of validComponents) {
     for (const pin of comp.pins) {
       getIdx(uf.find(normalizeAnalogNode(analogPinToNodeId(pin))));
     }
@@ -736,13 +814,19 @@ export function solveAnalogDcCircuit(
     return { ledGlows: {}, getNodeVoltage: () => 0 };
   }
 
-  const diodeComps = components.filter(
+  const diodeComps = validComponents.filter(
     (c) => c.pins.length >= 2 && c.defId in DIODE_VF
   );
+  const bjtComps = validComponents.filter(
+    (c) => c.pins.length === 3 && (c.defId === 'q-2n2222' || c.defId === 'q-2n2907')
+  );
   const conducting = new Set<string>();
+  const zenerBreakdown = new Set<string>();
+  const bjtActive = new Set<string>();
+  const bjtSat = new Set<string>();
   let lastVoltages: number[] = Array(n).fill(0);
 
-  for (let iter = 0; iter < 6; iter++) {
+  for (let iter = 0; iter < 12; iter++) {
     const G: number[][] = Array.from({ length: n }, () => Array(n).fill(0));
     const I: number[] = Array(n).fill(0);
 
@@ -799,7 +883,7 @@ export function solveAnalogDcCircuit(
       addNortonSource(netPos, netNeg, psu.ch2Volts, 0.05);
     }
 
-    for (const comp of components) {
+    for (const comp of validComponents) {
       if (comp.pins.length < 2 || !(comp.defId in RESISTANCE_OHMS)) continue;
       const na = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[0])));
       const nb = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[1])));
@@ -814,13 +898,49 @@ export function solveAnalogDcCircuit(
       );
     }
 
+    for (const q of bjtComps) {
+      if (!bjtActive.has(q.id)) continue;
+      const ne = uf.find(normalizeAnalogNode(analogPinToNodeId(q.pins[0])));
+      const nb = uf.find(normalizeAnalogNode(analogPinToNodeId(q.pins[1])));
+      const nc = uf.find(normalizeAnalogNode(analogPinToNodeId(q.pins[2])));
+      const isNpn = q.defId === 'q-2n2222';
+      if (isNpn) {
+        addNortonSource(nb, ne, 0.68, 25);
+      } else {
+        addNortonSource(ne, nb, 0.68, 25);
+      }
+      const ibIdx = getIdx(nb);
+      const ieIdx = getIdx(ne);
+      const icIdx = getIdx(nc);
+      const vb = ibIdx >= 0 ? lastVoltages[ibIdx] : 0;
+      const ve = ieIdx >= 0 ? lastVoltages[ieIdx] : 0;
+      const ib = Math.max(0, (isNpn ? vb - ve - 0.68 : ve - vb - 0.68) / 25);
+      const ic = Math.min(0.5, 100 * ib);
+      if (bjtSat.has(q.id)) {
+        if (isNpn) addNortonSource(nc, ne, 0.2, 10);
+        else addNortonSource(ne, nc, 0.2, 10);
+      } else if (ic > 1e-6) {
+        if (isNpn) {
+          if (icIdx >= 0) I[icIdx] -= ic;
+          if (ieIdx >= 0) I[ieIdx] += ic;
+        } else {
+          if (ieIdx >= 0) I[ieIdx] -= ic;
+          if (icIdx >= 0) I[icIdx] += ic;
+        }
+      }
+    }
+
     for (const d of diodeComps) {
-      if (!conducting.has(d.id)) continue;
       const na = uf.find(normalizeAnalogNode(analogPinToNodeId(d.pins[0])));
       const nk = uf.find(normalizeAnalogNode(analogPinToNodeId(d.pins[1])));
-      const vf = DIODE_VF[d.defId];
-      // Conducting diode/LED modeled as Vf source + 20 ohm series resistance
-      addNortonSource(nk, na, vf, 20);
+      if (conducting.has(d.id)) {
+        const vf = DIODE_VF[d.defId];
+        // Forward-biased diode/LED: anode is +Vf above cathode + 20 ohm series resistance
+        addNortonSource(na, nk, vf, 20);
+      } else if (d.defId === 'd-zener' && zenerBreakdown.has(d.id)) {
+        // Reverse-biased 5.1V Zener breakdown: cathode is +5.1V above anode + 20 ohm
+        addNortonSource(nk, na, 5.1, 20);
+      }
     }
 
     for (let i = 0; i < n; i++) {
@@ -843,6 +963,40 @@ export function solveAnalogDcCircuit(
       if (shouldConduct !== conducting.has(d.id)) {
         if (shouldConduct) conducting.add(d.id);
         else conducting.delete(d.id);
+        changed = true;
+      }
+      if (d.defId === 'd-zener') {
+        const shouldZener = !shouldConduct && vk - va >= 5.1 - 0.01;
+        if (shouldZener !== zenerBreakdown.has(d.id)) {
+          if (shouldZener) zenerBreakdown.add(d.id);
+          else zenerBreakdown.delete(d.id);
+          changed = true;
+        }
+      }
+    }
+    for (const q of bjtComps) {
+      const ne = uf.find(normalizeAnalogNode(analogPinToNodeId(q.pins[0])));
+      const nb = uf.find(normalizeAnalogNode(analogPinToNodeId(q.pins[1])));
+      const nc = uf.find(normalizeAnalogNode(analogPinToNodeId(q.pins[2])));
+      const ie = getIdx(ne);
+      const ib = getIdx(nb);
+      const ic = getIdx(nc);
+      const ve = ie >= 0 ? lastVoltages[ie] : 0;
+      const vb = ib >= 0 ? lastVoltages[ib] : 0;
+      const vc = ic >= 0 ? lastVoltages[ic] : 0;
+      const isNpn = q.defId === 'q-2n2222';
+      const vbe = isNpn ? vb - ve : ve - vb;
+      const vce = isNpn ? vc - ve : ve - vc;
+      const shouldActive = vbe >= 0.65;
+      const shouldSat = shouldActive && vce < 0.2;
+      if (shouldActive !== bjtActive.has(q.id)) {
+        if (shouldActive) bjtActive.add(q.id);
+        else bjtActive.delete(q.id);
+        changed = true;
+      }
+      if (shouldSat !== bjtSat.has(q.id)) {
+        if (shouldSat) bjtSat.add(q.id);
+        else bjtSat.delete(q.id);
         changed = true;
       }
     }
@@ -890,10 +1044,36 @@ export function solveAnalogDcCircuit(
     }
   }
 
+  const nodeVoltages: Record<string, number> = { [refNet]: 0 };
+  for (const [net, idx] of nodeIndex.entries()) {
+    nodeVoltages[net] = lastVoltages[idx] ?? 0;
+  }
+
+  let shortWarning: string | null = null;
+  for (const bat of batteries) {
+    const np = uf.find(normalizeAnalogNode(analogPinToNodeId(bat.pins[0])));
+    const nn = uf.find(normalizeAnalogNode(analogPinToNodeId(bat.pins[1])));
+    if (np === nn) {
+      shortWarning = 'Short circuit across battery terminals!';
+    }
+  }
+  if (
+    hasPsuCh1 &&
+    psu?.ch1PosHole &&
+    psu.ch1NegHole &&
+    uf.find(normalizeAnalogNode(psu.ch1PosHole)) ===
+      uf.find(normalizeAnalogNode(psu.ch1NegHole))
+  ) {
+    shortWarning = 'Short circuit across PSU CH1 terminals!';
+  }
+
   return {
     ledGlows,
     getNodeVoltage,
+    nodeVoltages,
+    refNet,
     psuCh1Amps,
     psuCh2Amps,
+    shortWarning,
   };
 }

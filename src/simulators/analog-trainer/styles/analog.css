@@ -765,21 +765,33 @@
 }
 
 .dmm-clr-probes {
-  width: 100%;
-  padding: 4px;
-  border-radius: 3px;
-  border: 1px solid #52525b;
-  background: #18181b;
-  color: #d4d4d8;
+  width: auto;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid #09090b;
+  background: linear-gradient(180deg, #3f3f46, #18181b);
+  color: #e4e4e7;
   font-family: var(--font-mono);
-  font-size: 8.5px;
-  font-weight: 700;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
 
-.dmm-clr-probes:hover {
+.dmm-standalone .dmm-clr-probes {
+  width: 100%;
+}
+
+.dmm-clr-probes:hover:not(:disabled),
+.dds-mod-btn.detach:hover:not(:disabled) {
   border-color: #ef4444;
   color: #fecaca;
+}
+
+.dmm-clr-probes:disabled,
+.dds-mod-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* Standalone Floating Multimeter & Probe Cable Overlay */
@@ -1729,7 +1741,9 @@
 }
 
 .dso-detach-btn {
-  padding: 2px 7px;
+  width: auto;
+  flex-shrink: 0;
+  padding: 3px 9px;
   font-size: 7.5px;
 }
 

@@ -174,6 +174,8 @@ export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
   };
 
   const liveActive = config.powerOn && config.outputOn;
+  const ch2InCc = liveActive && ch2LoadAmps >= config.ch2CurrentLimit - 0.01;
+  const ch1InCc = liveActive && ch1LoadAmps >= config.ch1CurrentLimit - 0.01;
   const ch2DispA = liveActive ? Math.min(config.ch2CurrentLimit, ch2LoadAmps) : config.ch2CurrentLimit;
   const ch1DispA = liveActive ? Math.min(config.ch1CurrentLimit, ch1LoadAmps) : config.ch1CurrentLimit;
   const ch2Watts = liveActive ? config.ch2Volts * ch2DispA : 0;
@@ -231,11 +233,11 @@ export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
               <span className="psu-led-num">{config.ch1Volts.toFixed(2)}</span>
             </div>
             <div className="psu-led-flags">
-              <span className={`psu-flag cv ${liveActive ? 'on' : ''}`}>CV</span>
+              <span className={`psu-flag cv ${liveActive && !ch2InCc ? 'on' : ''}`}>CV</span>
               <span className={`psu-ch-lbl ${config.activeChannel === 'CH2' ? 'sel' : ''}`}>
                 CH2
               </span>
-              <span className={`psu-flag cv ${liveActive ? 'on' : ''}`}>CV</span>
+              <span className={`psu-flag cv ${liveActive && !ch1InCc ? 'on' : ''}`}>CV</span>
               <span className={`psu-ch-lbl ${config.activeChannel === 'CH1' ? 'sel' : ''}`}>
                 CH1
               </span>
@@ -247,9 +249,9 @@ export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
               <span className="psu-led-num">{ch1DispA.toFixed(2)}</span>
             </div>
             <div className="psu-led-flags">
-              <span className="psu-flag">CC</span>
+              <span className={`psu-flag ocp ${ch2InCc ? 'on' : ''}`}>CC</span>
               <span className={`psu-flag ocp ${config.ocpEnabled ? 'on' : ''}`}>OCP</span>
-              <span className="psu-flag">CC</span>
+              <span className={`psu-flag ocp ${ch1InCc ? 'on' : ''}`}>CC</span>
               <span className={`psu-flag ocp ${config.ocpEnabled ? 'on' : ''}`}>OCP</span>
             </div>
 
@@ -445,16 +447,15 @@ export const PowerSupplyInstrument: React.FC<PowerSupplyInstrumentProps> = ({
             </div>
           </div>
 
-          {hasAnyProbe && (
-            <button
-              type="button"
-              className="dmm-clr-probes psu-detach-btn"
-              onClick={onClearProbes}
-              title="Detach all DC Power Supply leads"
-            >
-              CLR
-            </button>
-          )}
+          <button
+            type="button"
+            className="dmm-clr-probes psu-detach-btn"
+            onClick={onClearProbes}
+            disabled={!hasAnyProbe}
+            title="Detach all DC Power Supply leads"
+          >
+            DETACH
+          </button>
         </div>
       </div>
     </div>

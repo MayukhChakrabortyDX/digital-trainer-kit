@@ -596,16 +596,15 @@ export const FunctionGeneratorInstrument: React.FC<FunctionGeneratorInstrumentPr
                 >
                   {config.outputOn ? 'Out: ON' : 'Out: OFF'}
                 </button>
-                {(config.outHole || config.gndHole) && (
-                  <button
-                    type="button"
-                    className="dds-mod-btn"
-                    onClick={onClearProbes}
-                    title="Detach FG leads"
-                  >
-                    Detach
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="dds-mod-btn detach"
+                  onClick={onClearProbes}
+                  disabled={!config.outHole && !config.gndHole}
+                  title="Detach FG leads"
+                >
+                  Detach
+                </button>
               </div>
 
               {/* GND / Trigger BNC + Output BNC */}

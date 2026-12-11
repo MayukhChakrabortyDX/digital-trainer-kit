@@ -167,7 +167,10 @@ export const ProbeCableOverlay: React.FC<ProbeCableOverlayProps> = ({
     psuCh2NegProbe,
   ]);
 
+  const hasAnyActive = dmmOpen || fgOpen || oscOpen || psuOpen || Boolean(wireStart);
+
   useLayoutEffect(() => {
+    if (!hasAnyActive) return;
     const raf = window.requestAnimationFrame(measure);
     window.addEventListener('resize', measure);
     return () => {
@@ -175,6 +178,7 @@ export const ProbeCableOverlay: React.FC<ProbeCableOverlayProps> = ({
       window.removeEventListener('resize', measure);
     };
   }, [
+    hasAnyActive,
     dmmOpen,
     fgOpen,
     oscOpen,
@@ -279,6 +283,8 @@ export const ProbeCableOverlay: React.FC<ProbeCableOverlayProps> = ({
       ? { key: 'psu-ch2-pos', plug: coords.psuCh2PosPlug, target: coords.psuCh2PosTarget, color: '#f97316' }
       : null,
   ].filter(Boolean) as { key: string; plug: Point; target: Point; color: string }[];
+
+  if (!hasAnyActive) return null;
 
   return (
     <svg className="probe-cable-overlay" aria-hidden="true">

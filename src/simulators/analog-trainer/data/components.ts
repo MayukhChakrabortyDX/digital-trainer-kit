@@ -248,6 +248,19 @@ export const ANALOG_COMPONENTS: AnalogComponentDef[] = [
     variant: 'Blue',
     description: 'Blue 5mm LED (Vf ≈ 3.0V, Pin 1: Anode +, Pin 2: Cathode −)',
   },
+
+  // Transformer (Pins: [0]=P+, [1]=P-, [2]=S+, [3]=S-)
+  {
+    id: 'xfmr-adj',
+    name: 'Adjustable Transformer',
+    shortLabel: 'XFMR',
+    subLabel: 'N1:N2 Adj',
+    kind: 'TRANSFORMER',
+    pinCount: 4,
+    defaultColSpan: 4,
+    variant: 'Transformer',
+    description: '4-pin adjustable isolation transformer (P+, P-, S+, S-). Right-click placed part to vary N1 and N2.',
+  },
 ];
 
 export function getAnalogComponentDef(

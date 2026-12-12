@@ -151,9 +151,17 @@ export function buildDefaultPins(
   board: 1 | 2,
   row: AnalogRow,
   startCol: number,
-  pinCount: 2 | 3,
+  pinCount: 2 | 3 | 4,
   colSpan: number
 ): AnalogPinPos[] {
+  if (pinCount === 4) {
+    return [
+      { board, row, col: startCol },
+      { board, row, col: startCol + 1 },
+      { board, row, col: startCol + colSpan - 1 },
+      { board, row, col: startCol + colSpan },
+    ];
+  }
   if (pinCount === 3) {
     return [
       { board, row, col: startCol },

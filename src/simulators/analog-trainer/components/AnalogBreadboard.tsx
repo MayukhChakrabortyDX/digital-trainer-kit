@@ -59,6 +59,7 @@ interface AnalogBreadboardProps {
   ) => void;
   onSelectComponent: (id: string) => void;
   onRemoveComponent: (id: string) => void;
+  onEditComponent?: (comp: PlacedAnalogComponent, clientX: number, clientY: number) => void;
   onStartMoveProbe: (probeKind: string) => void;
   onDetachProbe: (probeKind: string) => void;
 }
@@ -80,6 +81,7 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
   onStartMoveComponent,
   onSelectComponent,
   onRemoveComponent,
+  onEditComponent,
   onStartMoveProbe,
   onDetachProbe,
 }) => {
@@ -336,19 +338,23 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
           const p0 = pts[0];
           const p1 = pts[1] ?? pts[0];
           const bodyCx =
-            pts.length === 3
+            pts.length === 4
+              ? (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4
+              : pts.length === 3
               ? (pts[0].x + pts[1].x + pts[2].x) / 3
               : (p0.x + p1.x) / 2;
           const bodyCy =
-            pts.length === 3
+            pts.length === 4
+              ? (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4
+              : pts.length === 3
               ? Math.max(20, Math.min(pts[0].y, pts[1].y, pts[2].y) - 10)
               : (p0.y + p1.y) / 2;
           const bodyAngle =
-            pts.length === 3
+            pts.length >= 3
               ? 0
               : (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI;
-          const hitW = pts.length === 3 ? 24 : 28;
-          const hitH = pts.length === 3 ? 16 : 13;
+          const hitW = pts.length === 4 ? 32 : pts.length === 3 ? 24 : 28;
+          const hitH = pts.length === 4 ? 22 : pts.length === 3 ? 16 : 13;
 
           return (
             <g
@@ -370,13 +376,21 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  onRemoveComponent(comp.id);
+                  if (def.kind === 'TRANSFORMER' && onEditComponent) {
+                    onEditComponent(comp, e.clientX, e.clientY);
+                  } else {
+                    onRemoveComponent(comp.id);
+                  }
                 }}
                 style={{
                   cursor: placingDefId ? 'crosshair' : 'move',
                 }}
               >
-                <title>{`${def.name} • Drag body to move • Drag any pin independently • Right-click to remove`}</title>
+                <title>
+                  {def.kind === 'TRANSFORMER'
+                    ? `${def.name} (${comp.turnsRatio?.n1 ?? 100}:${comp.turnsRatio?.n2 ?? 100}) • Right-click to vary N1/N2 • Drag body or pins`
+                    : `${def.name} • Drag body to move • Drag any pin independently • Right-click to remove`}
+                </title>
                 <g transform={`translate(${bodyCx}, ${bodyCy}) rotate(${bodyAngle})`}>
                   <rect
                     x={-hitW / 2}
@@ -392,6 +406,7 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
                   points={pts}
                   isSelected={isSelected}
                   ledGlow={ledGlows[comp.id] ?? 0}
+                  turnsRatio={comp.turnsRatio}
                 />
               </g>
 
@@ -411,7 +426,11 @@ export const AnalogBreadboard: React.FC<AnalogBreadboardProps> = React.memo(({
                     onContextMenu={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      onRemoveComponent(comp.id);
+                      if (def.kind === 'TRANSFORMER' && onEditComponent) {
+                        onEditComponent(comp, e.clientX, e.clientY);
+                      } else {
+                        onRemoveComponent(comp.id);
+                      }
                     }}
                     style={{ cursor: placingDefId ? 'crosshair' : 'grab' }}
                   >

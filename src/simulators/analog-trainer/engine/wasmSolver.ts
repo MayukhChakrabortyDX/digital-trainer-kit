@@ -87,6 +87,7 @@ const KIND_DIODE = 2;
 const KIND_BATTERY = 3;
 const KIND_NPN = 4;
 const KIND_PNP = 5;
+const KIND_TRANSFORMER = 6;
 
 const WAVE_CODE: Record<WaveformType, number> = {
   SINE: 0,
@@ -373,6 +374,19 @@ function packNetlist(
       compB[compCount] = bIdx; // Base
       compC[compCount] = cRes.idx; // Collector
       compVal[compCount] = 100;
+      compExtra[compCount] = 0;
+      compCount++;
+    } else if (comp.defId === 'xfmr-adj' && comp.pins.length >= 4) {
+      const sPosRes = ensureNode(analogPinToNodeId(comp.pins[2]));
+      const sNegRes = ensureNode(analogPinToNodeId(comp.pins[3]));
+      if (!sPosRes.ok || !sNegRes.ok) continue;
+      const n1 = Math.max(1, comp.turnsRatio?.n1 ?? 100);
+      const n2 = Math.max(1, comp.turnsRatio?.n2 ?? 100);
+      compKinds[compCount] = KIND_TRANSFORMER;
+      compA[compCount] = aIdx; // P+
+      compB[compCount] = bIdx; // P-
+      compC[compCount] = (((sNegRes.idx + 1) & 0xffff) << 16) | ((sPosRes.idx + 1) & 0xffff);
+      compVal[compCount] = n2 / n1;
       compExtra[compCount] = 0;
       compCount++;
     }

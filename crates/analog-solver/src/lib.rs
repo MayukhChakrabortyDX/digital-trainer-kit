@@ -17,6 +17,7 @@ pub const KIND_DIODE: i32 = 2;
 pub const KIND_BATTERY: i32 = 3;
 pub const KIND_NPN: i32 = 4;
 pub const KIND_PNP: i32 = 5;
+pub const KIND_TRANSFORMER: i32 = 6;
 
 #[no_mangle]
 pub extern "C" fn alloc_f64(len: usize) -> *mut f64 {
@@ -126,6 +127,7 @@ struct MnaWorkspace {
     cap_i_prev: [f64; 128],
     junc_v1: [f64; 128],
     junc_v2: [f64; 128],
+    xfmr_vp_dc: [f64; 32],
 }
 
 impl MnaWorkspace {
@@ -140,6 +142,7 @@ impl MnaWorkspace {
             cap_i_prev: [0.0; 128],
             junc_v1: [0.0; 128],
             junc_v2: [0.0; 128],
+            xfmr_vp_dc: [0.0; 32],
         }
     }
 
@@ -303,6 +306,7 @@ fn stamp_nonlinear_and_linear(
     }
 
     let mut cap_slot = 0usize;
+    let mut xfmr_slot = 0usize;
     for i in 0..comp_count {
         let kind = comp_kinds[i];
         let na = comp_a[i];
@@ -474,6 +478,47 @@ fn stamp_nonlinear_and_linear(
                     }
                     ws.add_curr(na, nc, ieq_trans);
                 }
+            }
+            KIND_TRANSFORMER => {
+                // na = P+, nb = P-, nc encodes (S+ + 1) | ((S- + 1) << 16), val = N2/N1
+                let s_pos = (nc & 0xffff) - 1;
+                let s_neg = ((nc >> 16) & 0xffff) - 1;
+                if dt <= 0.0 {
+                    // DC operating point: windings decoupled (1kOhm shunt matches transient primary shunt)
+                    ws.add_cond(na, nb, 1e-3);
+                    ws.add_cond(s_pos, s_neg, 1e-3);
+                } else {
+                    let n_ratio = if val > 0.0 { val } else { 1.0 };
+                    let g_s = 2.0; // 0.5 ohm effective secondary winding impedance
+                    let vp_dc = if xfmr_slot < 32 { ws.xfmr_vp_dc[xfmr_slot] } else { 0.0 };
+
+                    // Primary shunt loss (1kOhm) + coupled 4-terminal transformer matrix
+                    ws.add_cond(na, nb, 1e-3 + n_ratio * n_ratio * g_s);
+                    ws.add_cond(s_pos, s_neg, g_s);
+
+                    // Symmetric cross-coupling between Primary (na, nb) and Secondary (s_pos, s_neg)
+                    let g_cross = n_ratio * g_s;
+                    let add_g = |ws: &mut MnaWorkspace, r_idx: i32, c_idx: i32, delta: f64| {
+                        if r_idx >= 0 && (r_idx as usize) < ws.n && c_idx >= 0 && (c_idx as usize) < ws.n {
+                            ws.g[(r_idx as usize) * MAX_NODES + (c_idx as usize)] += delta;
+                        }
+                    };
+                    add_g(ws, na, s_pos, -g_cross);
+                    add_g(ws, na, s_neg, g_cross);
+                    add_g(ws, nb, s_pos, g_cross);
+                    add_g(ws, nb, s_neg, -g_cross);
+                    add_g(ws, s_pos, na, -g_cross);
+                    add_g(ws, s_pos, nb, g_cross);
+                    add_g(ws, s_neg, na, g_cross);
+                    add_g(ws, s_neg, nb, -g_cross);
+
+                    // Block DC offset from coupling primary -> secondary
+                    if vp_dc != 0.0 {
+                        ws.add_curr(nb, na, n_ratio * n_ratio * g_s * vp_dc);
+                        ws.add_curr(s_pos, s_neg, g_cross * vp_dc);
+                    }
+                }
+                xfmr_slot += 1;
             }
             _ => {}
         }
@@ -774,6 +819,13 @@ pub unsafe extern "C" fn solve_transient_wasm(
         );
         if op_ok {
             ws.v_prev[..ws.n].copy_from_slice(&ws.v[..ws.n]);
+            let mut xs = 0usize;
+            for i in 0..comp_count {
+                if comp_kinds[i] == KIND_TRANSFORMER && xs < 32 {
+                    ws.xfmr_vp_dc[xs] = ws.node_v(comp_a[i], false) - ws.node_v(comp_b[i], false);
+                    xs += 1;
+                }
+            }
         }
     }
 

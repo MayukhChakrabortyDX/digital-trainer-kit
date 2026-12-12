@@ -14,6 +14,7 @@ const FILTER_ORDER: AnalogTrayFilter[] = [
   'TRANSISTOR',
   'BATTERY',
   'LED',
+  'TRANSFORMER',
 ];
 
 const FILTER_LABELS: Record<AnalogTrayFilter, string> = {
@@ -24,6 +25,7 @@ const FILTER_LABELS: Record<AnalogTrayFilter, string> = {
   TRANSISTOR: 'TRANSISTORS',
   BATTERY: 'BATTERIES',
   LED: 'LEDS',
+  TRANSFORMER: 'XFMR',
 };
 
 function MiniComponentGlyph({ def }: { def: AnalogComponentDef }) {
@@ -88,6 +90,17 @@ function MiniComponentGlyph({ def }: { def: AnalogComponentDef }) {
         <line x1="22" y1="11" x2="20" y2="7" stroke="#94a3b8" strokeWidth="1.4" />
         <rect x="11" y="6" width="12" height="2" rx="0.8" fill={col} opacity="0.85" />
         <path d="M 12 6 A 5 5 0 0 1 22 6 Z" fill={col} />
+      </svg>
+    );
+  }
+  if (def.kind === 'TRANSFORMER') {
+    return (
+      <svg width="34" height="14" viewBox="0 0 34 14" aria-hidden="true">
+        <rect x="6" y="1" width="22" height="12" rx="2" fill="#334155" stroke="#94a3b8" strokeWidth="0.8" />
+        <path d="M12 3 Q14 5 12 7 Q14 9 12 11" fill="none" stroke="#f59e0b" strokeWidth="1.4" />
+        <path d="M22 3 Q20 5 22 7 Q20 9 22 11" fill="none" stroke="#f59e0b" strokeWidth="1.4" />
+        <line x1="16.2" y1="2.5" x2="16.2" y2="11.5" stroke="#cbd5e1" strokeWidth="1" />
+        <line x1="18" y1="2.5" x2="18" y2="11.5" stroke="#cbd5e1" strokeWidth="1" />
       </svg>
     );
   }

@@ -1124,25 +1124,33 @@
 }
 
 .dds-close-btn {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid #991b1b;
-  background: #18181b;
-  color: #f4f4f5;
-  font-size: 9px;
-  font-weight: 800;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, #3f3f46 0%, #27272a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.45);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   padding: 0;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
 }
 
 .dds-close-btn:hover {
-  background: #dc2626;
-  border-color: #fecaca;
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  border-color: rgba(248, 113, 113, 0.55);
   color: #ffffff;
+}
+
+.dds-close-btn:active {
+  transform: translateY(0.5px);
 }
 
 .dds-main-grid {

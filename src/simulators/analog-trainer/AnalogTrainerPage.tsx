@@ -65,6 +65,7 @@ const FILTER_CYCLE: AnalogTrayFilter[] = [
   'TRANSISTOR',
   'BATTERY',
   'LED',
+  'TRANSFORMER',
 ];
 
 function pinsEqual(a: AnalogPinPos[], b: AnalogPinPos[]): boolean {
@@ -86,6 +87,13 @@ export function AnalogTrainerPage() {
   const wireDragJustStartedRef = useRef<boolean>(false);
 
   const [selectedCompId, setSelectedCompId] = useState<string | null>(null);
+  const [editingXfmr, setEditingXfmr] = useState<{
+    id: string;
+    x: number;
+    y: number;
+    n1Text: string;
+    n2Text: string;
+  } | null>(null);
   const [placingDefId, setPlacingDefId] = useState<string | null>(null);
   const [dndDraggingDefId, setDndDraggingDefId] = useState<string | null>(null);
   const [dndGhost, setDndGhost] = useState<{
@@ -258,6 +266,13 @@ export function AnalogTrainerPage() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditingField =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+
       if (e.key === 'Shift') setShiftHeld(true);
       if (e.key === 'Escape') {
         if (rearrangingWire) {
@@ -267,7 +282,9 @@ export function AnalogTrainerPage() {
         setWireStart(null);
         setPlacingDefId(null);
         setSelectedCompId(null);
+        setEditingXfmr(null);
       } else if (
+        !isEditingField &&
         (e.key === 'Delete' || e.key === 'Backspace') &&
         selectedCompId
       ) {
@@ -275,6 +292,7 @@ export function AnalogTrainerPage() {
           prev.filter((c) => c.id !== selectedCompId)
         );
         setSelectedCompId(null);
+        setEditingXfmr((prev) => (prev?.id === selectedCompId ? null : prev));
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -525,7 +543,15 @@ export function AnalogTrainerPage() {
         def.pinCount,
         def.defaultColSpan
       );
-      setPlacedComponents((prev) => [...prev, { id, defId, pins }]);
+      setPlacedComponents((prev) => [
+        ...prev,
+        {
+          id,
+          defId,
+          pins,
+          ...(def.kind === 'TRANSFORMER' ? { turnsRatio: { n1: 100, n2: 100 } } : {}),
+        },
+      ]);
       setSelectedCompId(id);
       setPlacingDefId(null);
     },
@@ -535,7 +561,35 @@ export function AnalogTrainerPage() {
   const handleRemoveComponent = useCallback((id: string) => {
     setPlacedComponents((prev) => prev.filter((c) => c.id !== id));
     setSelectedCompId((prev) => (prev === id ? null : prev));
+    setEditingXfmr((prev) => (prev?.id === id ? null : prev));
   }, []);
+
+  const handleEditComponent = useCallback(
+    (comp: PlacedAnalogComponent, clientX: number, clientY: number) => {
+      setSelectedCompId(comp.id);
+      setEditingXfmr({
+        id: comp.id,
+        x: clientX,
+        y: clientY,
+        n1Text: String(comp.turnsRatio?.n1 ?? 100),
+        n2Text: String(comp.turnsRatio?.n2 ?? 100),
+      });
+    },
+    []
+  );
+
+  const handleUpdateXfmrTurns = useCallback(
+    (id: string, n1: number, n2: number) => {
+      const safeN1 = Math.max(1, Math.min(10000, Math.round(n1) || 1));
+      const safeN2 = Math.max(1, Math.min(10000, Math.round(n2) || 1));
+      setPlacedComponents((prev) =>
+        prev.map((c) =>
+          c.id === id ? { ...c, turnsRatio: { n1: safeN1, n2: safeN2 } } : c
+        )
+      );
+    },
+    []
+  );
 
   const handleStartMovePin = useCallback(
     (comp: PlacedAnalogComponent, pinIdx: number) => {
@@ -1082,6 +1136,7 @@ export function AnalogTrainerPage() {
                 onStartMoveComponent={handleStartMoveComponent}
                 onSelectComponent={setSelectedCompId}
                 onRemoveComponent={handleRemoveComponent}
+                onEditComponent={handleEditComponent}
                 onStartMoveProbe={handleStartMoveProbe}
                 onDetachProbe={handleDetachProbe}
               />
@@ -1102,6 +1157,7 @@ export function AnalogTrainerPage() {
                 onStartMoveComponent={handleStartMoveComponent}
                 onSelectComponent={setSelectedCompId}
                 onRemoveComponent={handleRemoveComponent}
+                onEditComponent={handleEditComponent}
                 onStartMoveProbe={handleStartMoveProbe}
                 onDetachProbe={handleDetachProbe}
               />
@@ -1289,6 +1345,182 @@ export function AnalogTrainerPage() {
         wireStart={wireStart}
         isWiringMode={shiftHeld || wireStart !== null}
       />
+
+      {editingXfmr && (() => {
+        const comp = placedComponents.find((c) => c.id === editingXfmr.id);
+        if (!comp) return null;
+        const n1 = comp.turnsRatio?.n1 ?? 100;
+        const n2 = comp.turnsRatio?.n2 ?? 100;
+        const ratio = n2 / Math.max(1, n1);
+        const left = Math.min(window.innerWidth - 260, Math.max(12, editingXfmr.x + 12));
+        const top = Math.min(window.innerHeight - 230, Math.max(12, editingXfmr.y - 20));
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              left,
+              top,
+              zIndex: 1200,
+              width: 244,
+              background: 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)',
+              border: '1.5px solid #475569',
+              borderRadius: 10,
+              boxShadow: '0 16px 36px rgba(2, 6, 23, 0.72)',
+              padding: '10px 12px',
+              color: '#e2e8f0',
+              fontFamily: 'var(--font-mono)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#fbbf24', letterSpacing: '0.06em' }}>
+                TRANSFORMER (N1:N2)
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditingXfmr(null)}
+                style={{
+                  background: '#334155',
+                  color: '#cbd5e1',
+                  border: '1px solid #475569',
+                  borderRadius: 4,
+                  width: 20,
+                  height: 20,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  lineHeight: '18px',
+                  padding: 0,
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10, color: '#94a3b8' }}>
+                N1 (Primary)
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={editingXfmr.n1Text}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/[^0-9]/g, '').slice(0, 5);
+                    setEditingXfmr((prev) => (prev ? { ...prev, n1Text: digits } : prev));
+                    if (digits.length > 0 && Number(digits) >= 1) {
+                      handleUpdateXfmrTurns(comp.id, Number(digits), n2);
+                    }
+                  }}
+                  onBlur={() => {
+                    const clamped = Math.max(1, Math.min(10000, Number(editingXfmr.n1Text) || 1));
+                    handleUpdateXfmrTurns(comp.id, clamped, n2);
+                    setEditingXfmr((prev) => (prev ? { ...prev, n1Text: String(clamped) } : prev));
+                  }}
+                  style={{
+                    background: '#020617',
+                    color: '#f8fafc',
+                    border: '1px solid #334155',
+                    borderRadius: 5,
+                    padding: '4px 6px',
+                    fontSize: 12,
+                    fontFamily: 'var(--font-mono)',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10, color: '#94a3b8' }}>
+                N2 (Secondary)
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={editingXfmr.n2Text}
+                  onKeyDown={(e) => e.stopPropagation()}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/[^0-9]/g, '').slice(0, 5);
+                    setEditingXfmr((prev) => (prev ? { ...prev, n2Text: digits } : prev));
+                    if (digits.length > 0 && Number(digits) >= 1) {
+                      handleUpdateXfmrTurns(comp.id, n1, Number(digits));
+                    }
+                  }}
+                  onBlur={() => {
+                    const clamped = Math.max(1, Math.min(10000, Number(editingXfmr.n2Text) || 1));
+                    handleUpdateXfmrTurns(comp.id, n1, clamped);
+                    setEditingXfmr((prev) => (prev ? { ...prev, n2Text: String(clamped) } : prev));
+                  }}
+                  style={{
+                    background: '#020617',
+                    color: '#f8fafc',
+                    border: '1px solid #334155',
+                    borderRadius: 5,
+                    padding: '4px 6px',
+                    fontSize: 12,
+                    fontFamily: 'var(--font-mono)',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </label>
+            </div>
+
+            <div style={{ fontSize: 10, color: '#38bdf8', marginBottom: 8 }}>
+              Gain V2/V1 = {ratio.toFixed(3)}× ({n1}:{n2})
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 10 }}>
+              {[
+                [100, 100],
+                [100, 200],
+                [200, 100],
+                [100, 500],
+                [500, 100],
+                [100, 1000],
+              ].map(([pn1, pn2]) => (
+                <button
+                  key={`${pn1}:${pn2}`}
+                  type="button"
+                  onClick={() => {
+                    handleUpdateXfmrTurns(comp.id, pn1, pn2);
+                    setEditingXfmr((prev) =>
+                      prev ? { ...prev, n1Text: String(pn1), n2Text: String(pn2) } : prev
+                    );
+                  }}
+                  style={{
+                    background: n1 === pn1 && n2 === pn2 ? '#0284c7' : '#1e293b',
+                    color: '#e2e8f0',
+                    border: '1px solid #475569',
+                    borderRadius: 4,
+                    padding: '2px 6px',
+                    fontSize: 10,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {pn1 / 100}:{pn2 / 100}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleRemoveComponent(comp.id)}
+              style={{
+                width: '100%',
+                background: '#7f1d1d',
+                color: '#fecaca',
+                border: '1px solid #991b1b',
+                borderRadius: 5,
+                padding: '5px 8px',
+                fontSize: 10,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Remove Transformer
+            </button>
+          </div>
+        );
+      })()}
 
       <DragOverlay dropAnimation={null}>
         {dndDraggingDefId && getAnalogComponentDef(dndDraggingDefId) ? (

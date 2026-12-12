@@ -875,4 +875,122 @@ describe('Rust WASM Analog Solver', () => {
     expect(scopeRes!.ch1Trace.vpp).toBeGreaterThan(0.32);
     expect(scopeRes!.ch1Trace.vpp).toBeLessThan(0.45);
   });
+
+  it('models adjustable N1:N2 transformer step-up, step-down, DC isolation, and winding resistance E2E', async () => {
+    const wasmBytes = readFileSync(new URL('./analog_solver.wasm', import.meta.url));
+    const ready = await initWasmSolverFromBytes(wasmBytes);
+    expect(ready).toBe(true);
+
+    const fg: FunctionGeneratorConfig = {
+      ...DEFAULT_FG,
+      outputOn: true,
+      waveform: 'SINE',
+      frequencyHz: 1000,
+      amplitudeVpp: 4.0,
+      dcOffsetV: 5.0, // +5V DC offset should be blocked by transformer
+      outHole: 'bb1:A:1',
+      gndHole: 'bb1:top-:1',
+    };
+    const psu = makePsu({ powerOn: false, outputOn: false });
+    const makeXfmrComps = (n1: number, n2: number): PlacedAnalogComponent[] => [
+      {
+        id: 'xf1',
+        defId: 'xfmr-adj',
+        pins: [
+          { board: 1, row: 'B', col: 1 },  // P+
+          { board: 1, row: 'top-', col: 2 }, // P-
+          { board: 1, row: 'B', col: 10 }, // S+
+          { board: 1, row: 'B', col: 11 }, // S-
+        ],
+        turnsRatio: { n1, n2 },
+      },
+      {
+        id: 'rload',
+        defId: 'r-1k',
+        pins: [
+          { board: 1, row: 'C', col: 10 },
+          { board: 1, row: 'C', col: 11 },
+        ],
+      },
+    ];
+
+    // 1. DMM OHM: ~2 Ohm across primary winding, OL between isolated primary & secondary
+    const compsStepUp = makeXfmrComps(100, 300);
+    const primOhms = evaluateMultimeter('OHM', 'bb1:C:1', 'bb1:top-:5', compsStepUp, []);
+    expect(primOhms.numericValue).toBeCloseTo(2.0, 1);
+    const isoOhms = evaluateMultimeter('OHM', 'bb1:C:1', 'bb1:D:10', compsStepUp, []);
+    expect(isoOhms.display).toBe('OL');
+
+    // 2. Step-Up 1:3 (N1=100, N2=300): 4Vpp AC + 5V DC -> ~12Vpp AC, ~0V DC on secondary
+    const scopeUp = solveTransientWasm(
+      compsStepUp,
+      [],
+      fg,
+      psu,
+      {
+        running: true,
+        timePerDivSec: 200e-6,
+        triggerSource: 'CH1',
+        triggerLevelV: 0,
+        triggerEdge: 'RISING',
+        ch1: {
+          enabled: true,
+          voltsPerDiv: 2,
+          offsetDiv: 0,
+          coupling: 'DC',
+          probeHole: 'bb1:D:10',
+          gndHole: 'bb1:D:11',
+        },
+        ch2: {
+          enabled: true,
+          voltsPerDiv: 2,
+          offsetDiv: 0,
+          coupling: 'DC',
+          probeHole: 'bb1:D:1',
+          gndHole: 'bb1:top-:1',
+        },
+      },
+      0
+    );
+    expect(scopeUp).not.toBeNull();
+    expect(scopeUp!.ch1Trace.vpp).toBeGreaterThan(11.4);
+    expect(scopeUp!.ch1Trace.vpp).toBeLessThan(12.2);
+    expect(Math.abs(scopeUp!.ch1Trace.vavg)).toBeLessThan(0.2);
+
+    // 3. Step-Down 4:1 (N1=400, N2=100): 4Vpp -> ~1Vpp on secondary
+    const compsStepDown = makeXfmrComps(400, 100);
+    const scopeDown = solveTransientWasm(
+      compsStepDown,
+      [],
+      { ...fg, dcOffsetV: 0 },
+      psu,
+      {
+        running: true,
+        timePerDivSec: 200e-6,
+        triggerSource: 'CH1',
+        triggerLevelV: 0,
+        triggerEdge: 'RISING',
+        ch1: {
+          enabled: true,
+          voltsPerDiv: 1,
+          offsetDiv: 0,
+          coupling: 'DC',
+          probeHole: 'bb1:D:10',
+          gndHole: 'bb1:D:11',
+        },
+        ch2: {
+          enabled: false,
+          voltsPerDiv: 1,
+          offsetDiv: 0,
+          coupling: 'DC',
+          probeHole: null,
+          gndHole: null,
+        },
+      },
+      0
+    );
+    expect(scopeDown).not.toBeNull();
+    expect(scopeDown!.ch1Trace.vpp).toBeGreaterThan(0.95);
+    expect(scopeDown!.ch1Trace.vpp).toBeLessThan(1.05);
+  });
 });

@@ -12,6 +12,7 @@ interface AnalogComponentSvgProps {
   isGhost?: boolean;
   isSelected?: boolean;
   ledGlow?: number;
+  turnsRatio?: { n1: number; n2: number };
 }
 
 export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
@@ -20,6 +21,7 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
   isGhost = false,
   isSelected = false,
   ledGlow = 0,
+  turnsRatio,
 }) => {
   const uid = useId().replace(/:/g, '');
   if (points.length < 2) return null;
@@ -590,6 +592,123 @@ export const AnalogComponentSvg: React.FC<AnalogComponentSvgProps> = ({
     );
   }
 
+  if (def.kind === 'TRANSFORMER' && points.length >= 4) {
+    const p2 = points[2];
+    const p3 = points[3];
+    const cx = (p0.x + p1.x + p2.x + p3.x) / 4;
+    const cy = (p0.y + p1.y + p2.y + p3.y) / 4;
+    const pMidX = (p0.x + p1.x) / 2;
+    const pMidY = (p0.y + p1.y) / 2;
+    const sMidX = (p2.x + p3.x) / 2;
+    const sMidY = (p2.y + p3.y) / 2;
+    const angle = (Math.atan2(sMidY - pMidY, sMidX - pMidX) * 180) / Math.PI;
+    const n1 = turnsRatio?.n1 ?? 100;
+    const n2 = turnsRatio?.n2 ?? 100;
+    const coreGradId = `xfmr-core-${uid}`;
+    const coilGradId = `xfmr-coil-${uid}`;
+    const pinLabels = ['P+', 'P−', 'S+', 'S−'];
+    const targets = [
+      { x: cx - 10, y: cy - 3 },
+      { x: cx - 10, y: cy + 3 },
+      { x: cx + 10, y: cy - 3 },
+      { x: cx + 10, y: cy + 3 },
+    ];
+
+    return (
+      <g opacity={opacity} pointerEvents="none">
+        <defs>
+          <linearGradient id={coreGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#64748b" />
+            <stop offset="45%" stopColor="#334155" />
+            <stop offset="100%" stopColor="#0f172a" />
+          </linearGradient>
+          <linearGradient id={coilGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#fde68a" />
+            <stop offset="50%" stopColor="#d97706" />
+            <stop offset="100%" stopColor="#78350f" />
+          </linearGradient>
+        </defs>
+
+        {points.slice(0, 4).map((pt, idx) => (
+          <React.Fragment key={idx}>
+            <line
+              x1={pt.x}
+              y1={pt.y}
+              x2={targets[idx].x}
+              y2={targets[idx].y}
+              stroke="#94a3b8"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+            />
+            <line
+              x1={pt.x}
+              y1={pt.y}
+              x2={targets[idx].x}
+              y2={targets[idx].y}
+              stroke="#f1f5f9"
+              strokeWidth="0.9"
+              strokeLinecap="round"
+            />
+            <circle
+              cx={pt.x}
+              cy={pt.y}
+              r="2.2"
+              fill={idx % 2 === 0 ? '#fca5a5' : '#cbd5e1'}
+              stroke="#334155"
+              strokeWidth="0.8"
+            />
+            <text
+              x={pt.x}
+              y={pt.y + 8.5}
+              textAnchor="middle"
+              fontSize="5.4"
+              fontWeight="800"
+              fontFamily="var(--font-mono)"
+              fill="#0f172a"
+            >
+              {pinLabels[idx]}
+            </text>
+          </React.Fragment>
+        ))}
+
+        <g transform={`translate(${cx}, ${cy}) rotate(${angle})`}>
+          <rect x={-14} y={-9.5} width="28" height="21" rx="3" fill="rgba(15, 23, 42, 0.35)" />
+          <rect
+            x={-14}
+            y={-11}
+            width="28"
+            height="21"
+            rx="3"
+            fill={`url(#${coreGradId})`}
+            stroke={strokeSel ?? '#0f172a'}
+            strokeWidth={isSelected ? '1.8' : '1'}
+          />
+          {/* Primary & Secondary Copper Coils */}
+          <rect x={-11} y={-8} width="7" height="15" rx="1.5" fill={`url(#${coilGradId})`} />
+          <rect x={4} y={-8} width="7" height="15" rx="1.5" fill={`url(#${coilGradId})`} />
+          {/* Laminated Core Lines */}
+          <line x1={-1.2} y1={-8.5} x2={-1.2} y2={7.5} stroke="#e2e8f0" strokeWidth="1.2" />
+          <line x1={1.2} y1={-8.5} x2={1.2} y2={7.5} stroke="#e2e8f0" strokeWidth="1.2" />
+          {/* Polarity Dots */}
+          <circle cx={-7.5} cy={-5.5} r="1.3" fill="#fef08a" />
+          <circle cx={7.5} cy={-5.5} r="1.3" fill="#fef08a" />
+        </g>
+
+        <text
+          x={cx}
+          y={cy - 13}
+          textAnchor="middle"
+          fontSize="6.8"
+          fontWeight="800"
+          fontFamily="var(--font-mono)"
+          fill="#0f172a"
+        >
+          {`${n1}:${n2}`}
+        </text>
+      </g>
+    );
+  }
+
   // TRANSISTOR (TO-92 3-pin Semi-3D Dome)
   const p2 = points[2] ?? p1;
   const cx = (p0.x + p1.x + p2.x) / 3;
@@ -670,7 +789,14 @@ export const AnalogComponentDragPreview: React.FC<{ def: AnalogComponentDef }> =
   def,
 }) => {
   const pts =
-    def.pinCount === 3
+    def.pinCount === 4
+      ? [
+          { x: 12, y: 26 },
+          { x: 24, y: 26 },
+          { x: 62, y: 26 },
+          { x: 74, y: 26 },
+        ]
+      : def.pinCount === 3
       ? [
           { x: 18, y: 30 },
           { x: 43, y: 30 },

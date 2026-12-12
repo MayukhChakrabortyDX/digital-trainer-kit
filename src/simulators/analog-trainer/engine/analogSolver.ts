@@ -218,6 +218,12 @@ function solveTwoTerminalImpedance(
 
     if (mode === 'OHM' && comp.defId in RESISTANCE_OHMS) {
       edges.push({ a: n0, b: n1, weight: 1 / RESISTANCE_OHMS[comp.defId] });
+    } else if (mode === 'OHM' && comp.defId === 'xfmr-adj' && comp.pins.length >= 4) {
+      // Primary & secondary isolated 2-ohm copper windings
+      edges.push({ a: n0, b: n1, weight: 0.5 });
+      const s0 = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[2])));
+      const s1 = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[3])));
+      if (s0 !== s1) edges.push({ a: s0, b: s1, weight: 0.5 });
     } else if (mode === 'CAP' && comp.defId in CAPACITANCE_FARADS) {
       edges.push({ a: n0, b: n1, weight: CAPACITANCE_FARADS[comp.defId] });
     }
@@ -932,6 +938,15 @@ export function solveAnalogDcCircuit(
     }
 
     for (const comp of validComponents) {
+      if (comp.defId === 'xfmr-adj' && comp.pins.length >= 4) {
+        const p0 = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[0])));
+        const p1 = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[1])));
+        const s0 = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[2])));
+        const s1 = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[3])));
+        addResistor(p0, p1, 2);
+        addResistor(s0, s1, 2);
+        continue;
+      }
       if (comp.pins.length < 2 || !(comp.defId in RESISTANCE_OHMS)) continue;
       const na = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[0])));
       const nb = uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[1])));

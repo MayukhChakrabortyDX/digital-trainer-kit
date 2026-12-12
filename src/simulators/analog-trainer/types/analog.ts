@@ -4,7 +4,8 @@ export type AnalogComponentKind =
   | 'DIODE'
   | 'TRANSISTOR'
   | 'BATTERY'
-  | 'LED';
+  | 'LED'
+  | 'TRANSFORMER';
 
 export type AnalogRow =
   | 'top+'
@@ -34,8 +35,8 @@ export interface AnalogComponentDef {
   shortLabel: string;
   subLabel: string;
   kind: AnalogComponentKind;
-  /** Number of pins: 2 for passive/diode/battery/LED, 3 for BJT transistor. */
-  pinCount: 2 | 3;
+  /** Number of pins: 2 for passive/diode/battery/LED, 3 for BJT transistor, 4 for transformer. */
+  pinCount: 2 | 3 | 4;
   /** Default column spacing between first and last pin when initially placed. */
   defaultColSpan: number;
   /** Optional resistor 4-band color hexes. */
@@ -55,4 +56,6 @@ export interface PlacedAnalogComponent {
   defId: string;
   /** Independent hole positions for each pin of the component. */
   pins: AnalogPinPos[];
+  /** Adjustable turns ratio N1:N2 for transformer components. */
+  turnsRatio?: { n1: number; n2: number };
 }

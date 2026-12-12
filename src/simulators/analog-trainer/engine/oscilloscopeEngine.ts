@@ -343,6 +343,41 @@ export function sampleScopePair(
         );
       }
 
+      for (const comp of validComps) {
+        if (comp.defId !== 'xfmr-adj' || comp.pins.length < 4) continue;
+        const pPos = getIdx(uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[0]))));
+        const pNeg = getIdx(uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[1]))));
+        const sPos = getIdx(uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[2]))));
+        const sNeg = getIdx(uf.find(normalizeAnalogNode(analogPinToNodeId(comp.pins[3]))));
+        const nRatio =
+          Math.max(1, comp.turnsRatio?.n2 ?? 100) /
+          Math.max(1, comp.turnsRatio?.n1 ?? 100);
+        const gs = 2.0;
+        const stampPair = (a: number, b: number, g: number) => {
+          if (a === b) return;
+          if (a >= 0) G[a][a] += g;
+          if (b >= 0) G[b][b] += g;
+          if (a >= 0 && b >= 0) {
+            G[a][b] -= g;
+            G[b][a] -= g;
+          }
+        };
+        const addG = (rIdx: number, cIdx: number, delta: number) => {
+          if (rIdx >= 0 && cIdx >= 0) G[rIdx][cIdx] += delta;
+        };
+        stampPair(pPos, pNeg, 1e-3 + nRatio * nRatio * gs);
+        stampPair(sPos, sNeg, gs);
+        const gc = nRatio * gs;
+        addG(pPos, sPos, -gc);
+        addG(pPos, sNeg, gc);
+        addG(pNeg, sPos, gc);
+        addG(pNeg, sNeg, -gc);
+        addG(sPos, pPos, -gc);
+        addG(sPos, pNeg, gc);
+        addG(sNeg, pPos, gc);
+        addG(sNeg, pNeg, -gc);
+      }
+
       // Backward-Euler companion model for every capacitor
       for (const c of capacitors) {
         const na = uf.find(normalizeAnalogNode(analogPinToNodeId(c.pins[0])));

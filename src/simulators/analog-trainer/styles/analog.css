@@ -56,6 +56,141 @@
   flex-shrink: 0;
 }
 
+.analog-chassis .chassis-screw {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f8fafc, #64748b);
+  border: 1px solid #334155;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.analog-chassis .chassis-screw::before,
+.analog-chassis .chassis-screw::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 1.5px;
+  background: #1e293b;
+}
+.analog-chassis .chassis-screw::before { transform: translate(-50%, -50%) rotate(45deg); }
+.analog-chassis .chassis-screw::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.analog-chassis .chassis-screw.tl { top: 6px; left: 6px; }
+.analog-chassis .chassis-screw.tr { top: 6px; right: 6px; }
+.analog-chassis .chassis-screw.bl { bottom: 6px; left: 6px; }
+.analog-chassis .chassis-screw.br { bottom: 6px; right: 6px; }
+
+.analog-header-row .dt-model-tag {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.analog-header-row .dt-main-title {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #dc2626;
+}
+
+.analog-wire-controls .hw-wire-spool {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.38) 0%, rgba(203, 213, 225, 0.32) 100%);
+  border: none;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 2px 4px rgba(15, 23, 42, 0.2),
+    0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.analog-wire-controls .hw-ctrl-lbl {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #334155;
+  margin-right: 2px;
+}
+
+.analog-wire-controls .wire-swatch {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(15, 23, 42, 0.35);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.3), 0 1px 1px rgba(15, 23, 42, 0.2);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.analog-wire-controls .wire-swatch:hover { transform: scale(1.18); }
+.analog-wire-controls .wire-swatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #0ea5e9;
+  transform: scale(1.18);
+}
+
+.analog-wire-controls .hw-push-btn {
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #475569, #334155);
+  border: 1px solid #64748b;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #0f172a;
+}
+
+.analog-wire-controls .hw-push-btn:hover { filter: brightness(1.08); }
+.analog-wire-controls .hw-push-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #0f172a;
+}
+
+.analog-chassis .wire-overlay-svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  overflow: visible;
+}
+
+.analog-chassis .wire-group {
+  pointer-events: auto;
+  transition: opacity 90ms ease-out;
+}
+
+.analog-chassis .wire-hit-path {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.analog-chassis .wire-overlay-svg.wiring-translucent .wire-group {
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.analog-chassis .wire-overlay-svg.wiring-translucent .wire-hit-path {
+  pointer-events: none;
+}
+
+.analog-boards-bay .bb-hole-group { cursor: pointer; }
+.analog-boards-bay .bb-hover-ring { opacity: 0; transition: opacity 0.08s ease; }
+.analog-boards-bay .bb-hole-group:hover .bb-hover-ring { opacity: 1; }
+.analog-boards-bay .bb-origin-ring { opacity: 1; }
+
 .analog-wire-controls {
   display: flex;
   align-items: center;

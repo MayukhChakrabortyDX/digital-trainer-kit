@@ -152,6 +152,11 @@
 }
 
 .hw-launch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
   padding: 6px 14px;
   border-radius: 4px;
   background: linear-gradient(180deg, #475569 0%, #334155 100%);
@@ -166,7 +171,28 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-.lab-instrument-row:hover .hw-launch-btn {
+.lab-instrument-row:hover .hw-launch-btn,
+.hw-launch-btn.loading {
   background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
   border-color: #0c4a6e;
+}
+
+.lab-instrument-row.is-disabled {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.hw-btn-spinner {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  animation: hwSpin 0.65s linear infinite;
+}
+
+@keyframes hwSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }

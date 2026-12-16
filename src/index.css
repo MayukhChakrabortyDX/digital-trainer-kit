@@ -25,3 +25,32 @@ body,
 .font-mono-tech {
   font-family: var(--font-mono);
 }
+
+.route-refresh-wrap {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #253445;
+  background-image:
+    radial-gradient(ellipse 80% 70% at 50% 45%, rgba(71, 102, 134, 0.35) 0%, rgba(22, 31, 42, 0.85) 100%),
+    linear-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+}
+
+.route-refresh-spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid rgba(226, 232, 240, 0.22);
+  border-top-color: #38bdf8;
+  animation: routeSpin 0.65s linear infinite;
+}
+
+@keyframes routeSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

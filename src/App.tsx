@@ -12,10 +12,18 @@ const AnalogTrainerPage = lazy(() =>
   }))
 );
 
+function RouteRefreshSpinner() {
+  return (
+    <div className="route-refresh-wrap" role="status" aria-label="Loading">
+      <span className="route-refresh-spinner" />
+    </div>
+  );
+}
+
 export function App() {
   return (
     <BrowserRouter>
-      <Suspense fallback={null}>
+      <Suspense fallback={<RouteRefreshSpinner />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/ic-trainer" element={<IcTrainerPage />} />

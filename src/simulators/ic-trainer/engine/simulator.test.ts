@@ -260,4 +260,107 @@ describe('Digital IC Trainer Kit Simulator', () => {
     expect(res.ledStates[0]).toBe('HIGH');
     expect(res.ledStates[1]).toBe('LOW');
   });
+
+  test('74LS11 3-input AND gate evaluates all 3 inputs on Gate 2 (Pins 3,4,5 -> 6)', () => {
+    const placed = [{ id: 'and3', icId: '7411', board: 1 as const, startCol: 5 }];
+    const wires = [
+      { id: 'w-vcc', from: 'kit:vcc:0', to: 'bb1:E:5', color: '#ef4444' }, // Pin 14
+      { id: 'w-gnd', from: 'kit:gnd:0', to: 'bb1:F:11', color: '#1e293b' }, // Pin 7
+      { id: 'w-a', from: 'kit:in:0', to: 'bb1:F:7', color: '#3b82f6' }, // Pin 3
+      { id: 'w-b', from: 'kit:in:1', to: 'bb1:F:8', color: '#3b82f6' }, // Pin 4
+      { id: 'w-c', from: 'kit:in:2', to: 'bb1:F:9', color: '#3b82f6' }, // Pin 5
+      { id: 'w-y', from: 'bb1:F:10', to: 'kit:out:0', color: '#eab308' }, // Pin 6 -> L0
+    ];
+
+    const inputs = Array(14).fill(false);
+    inputs[0] = true;
+    inputs[1] = true;
+    inputs[2] = false;
+    const resLow = runSimulation({ powerOn: true, inputSwitches: inputs, clockHigh: false, placedIcs: placed, wires, prevInternalStates: {} });
+    expect(resLow.ledStates[0]).toBe('LOW');
+
+    inputs[2] = true;
+    const resHigh = runSimulation({ powerOn: true, inputSwitches: inputs, clockHigh: false, placedIcs: placed, wires, prevInternalStates: {} });
+    expect(resHigh.ledStates[0]).toBe('HIGH');
+  });
+
+  test('74LS153 Dual 4-to-1 MUX routes selected channel to 1Y', () => {
+    const placed = [{ id: 'mux', icId: '74153', board: 1 as const, startCol: 5 }];
+    // 16-pin at col 5: Pin 1=F5(1G'), Pin 2=F6(B/S1), Pin 3=F7(1C3), Pin 4=F8(1C2), Pin 5=F9(1C1), Pin 6=F10(1C0), Pin 7=F11(1Y), Pin 8=F12(GND)
+    // Top row: Pin 14=E7(A/S0), Pin 16=E5(VCC)
+    const wires = [
+      { id: 'w-vcc', from: 'kit:vcc:0', to: 'bb1:E:5', color: '#ef4444' }, // Pin 16
+      { id: 'w-gnd', from: 'kit:gnd:0', to: 'bb1:F:12', color: '#1e293b' }, // Pin 8
+      { id: 'w-en', from: 'kit:gnd:1', to: 'bb1:F:5', color: '#1e293b' }, // 1G' = 0
+      { id: 'w-s0', from: 'kit:in:0', to: 'bb1:E:7', color: '#3b82f6' }, // S0
+      { id: 'w-s1', from: 'kit:in:1', to: 'bb1:F:6', color: '#3b82f6' }, // S1
+      { id: 'w-c0', from: 'kit:gnd:1', to: 'bb1:F:10', color: '#1e293b' }, // 1C0 = 0
+      { id: 'w-c1', from: 'kit:vcc:1', to: 'bb1:F:9', color: '#ef4444' }, // 1C1 = 1
+      { id: 'w-c2', from: 'kit:gnd:1', to: 'bb1:F:8', color: '#1e293b' }, // 1C2 = 0
+      { id: 'w-c3', from: 'kit:vcc:1', to: 'bb1:F:7', color: '#ef4444' }, // 1C3 = 1
+      { id: 'w-y', from: 'bb1:F:11', to: 'kit:out:0', color: '#eab308' }, // 1Y -> L0
+    ];
+
+    const inputs = Array(14).fill(false);
+    // S1=0, S0=1 -> selects 1C1 (=1)
+    inputs[0] = true;
+    inputs[1] = false;
+    const res1 = runSimulation({ powerOn: true, inputSwitches: inputs, clockHigh: false, placedIcs: placed, wires, prevInternalStates: {} });
+    expect(res1.ledStates[0]).toBe('HIGH');
+
+    // S1=1, S0=0 -> selects 1C2 (=0)
+    inputs[0] = false;
+    inputs[1] = true;
+    const res2 = runSimulation({ powerOn: true, inputSwitches: inputs, clockHigh: false, placedIcs: placed, wires, prevInternalStates: {} });
+    expect(res2.ledStates[0]).toBe('LOW');
+  });
+
+  test('74LS90 BCD Ripple Counter counts 0->1->2 with QA wired to CKB across ripple stages', () => {
+    const placed = [{ id: 'cnt', icId: '7490', board: 1 as const, startCol: 5 }];
+    // 14-pin at col 5: Pin 1=F5(CKB), 2=F6(R01), 3=F7(R02), 5=F9(VCC), 6=F10(R91), 7=F11(R92)
+    // Top row: Pin 8=E11(QC), 9=E10(QB), 10=E9(GND), 11=E8(QD), 12=E7(QA), 14=E5(CKA)
+    const wires = [
+      { id: 'w-vcc', from: 'kit:vcc:0', to: 'bb1:F:9', color: '#ef4444' }, // Pin 5
+      { id: 'w-gnd', from: 'kit:gnd:0', to: 'bb1:E:9', color: '#1e293b' }, // Pin 10
+      { id: 'w-r01', from: 'kit:gnd:1', to: 'bb1:F:6', color: '#1e293b' },
+      { id: 'w-r02', from: 'kit:gnd:1', to: 'bb1:F:7', color: '#1e293b' },
+      { id: 'w-r91', from: 'kit:gnd:1', to: 'bb1:F:10', color: '#1e293b' },
+      { id: 'w-r92', from: 'kit:gnd:1', to: 'bb1:F:11', color: '#1e293b' },
+      { id: 'w-cka', from: 'kit:clk:0', to: 'bb1:E:5', color: '#3b82f6' }, // Pin 14 = CLK
+      { id: 'w-rip', from: 'bb1:E:7', to: 'bb1:F:5', color: '#22c55e' }, // QA (12) -> CKB (1)
+      { id: 'w-qa', from: 'bb1:E:7', to: 'kit:out:0', color: '#eab308' },
+      { id: 'w-qb', from: 'bb1:E:10', to: 'kit:out:1', color: '#eab308' },
+      { id: 'w-qc', from: 'bb1:E:11', to: 'kit:out:2', color: '#eab308' },
+      { id: 'w-qd', from: 'bb1:E:8', to: 'kit:out:3', color: '#eab308' },
+    ];
+
+    const inputs = Array(14).fill(false);
+    let states: Record<string, Record<string, number>> = {};
+
+    const stepClk = (high: boolean) => {
+      const r = runSimulation({
+        powerOn: true,
+        inputSwitches: inputs,
+        clockHigh: high,
+        placedIcs: placed,
+        wires,
+        prevInternalStates: states,
+        allowSequentialEdge: true,
+      });
+      states = r.icInternalStates;
+      return r;
+    };
+
+    // Pulse 1: rising then falling -> QA=1, QB=0 (count=1)
+    stepClk(true);
+    const c1 = stepClk(false);
+    expect(c1.ledStates[0]).toBe('HIGH');
+    expect(c1.ledStates[1]).toBe('LOW');
+
+    // Pulse 2: rising then falling -> QA=0, falling QA clocks CKB -> QB=1 (count=2)
+    stepClk(true);
+    const c2 = stepClk(false);
+    expect(c2.ledStates[0]).toBe('LOW');
+    expect(c2.ledStates[1]).toBe('HIGH');
+  });
 });

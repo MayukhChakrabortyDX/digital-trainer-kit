@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { Tooltip } from '@fluentui/react-components';
 import { IC_CATALOG } from '../data/ics';
@@ -6,11 +6,6 @@ import type { CustomIcBlueprint, IcDefinition } from '../types/trainer';
 import { IcSchematicsModal } from './IcSchematicsModal';
 
 interface QuickIcDockProps {
-  activeBank: string; // '74xx' | 'CUSTOM' | 'C01-XX' ...
-  banks: string[];
-  onTurnKnob: () => void;
-  onLoadCustomFile: () => void;
-  onSaveSeries: (seriesName: string) => void;
   placingIcId: string | null;
   onSelectForPlace: (icId: string) => void;
   customIcs: CustomIcBlueprint[];
@@ -25,7 +20,7 @@ const DraggableIcChip: React.FC<{
   onClick: () => void;
   onContextMenu?: (e: React.MouseEvent) => void;
   onDelete?: () => void;
-}> = ({ ic, isCustom, isSelected, onClick, onContextMenu, onDelete }) => {
+}> = React.memo(({ ic, isCustom, isSelected, onClick, onContextMenu, onDelete }) => {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `dock-${ic.id}`,
     data: { icId: ic.id },
@@ -48,9 +43,17 @@ const DraggableIcChip: React.FC<{
           {...attributes}
         >
           <span className="dock-ic-notch" />
-          <span className="dock-ic-name">{ic.name}</span>
-          <span className="dock-ic-sub">
-            {isCustom ? 'Custom' : ic.title.split(' ')[0]}
+          <span className="dock-ic-name">
+            {(() => {
+              const m = ic.name.match(/^(.*?)(\d+)$/);
+              if (!m) return ic.name;
+              return (
+                <>
+                  {m[1]}
+                  <span className="dock-ic-code">{m[2]}</span>
+                </>
+              );
+            })()}
           </span>
         </button>
         {isCustom && onDelete && (
@@ -70,24 +73,15 @@ const DraggableIcChip: React.FC<{
       </div>
     </Tooltip>
   );
-};
+});
 
-export const QuickIcDock: React.FC<QuickIcDockProps> = ({
-  activeBank,
-  banks,
-  onTurnKnob,
-  onLoadCustomFile,
-  onSaveSeries,
+export const QuickIcDock: React.FC<QuickIcDockProps> = React.memo(({
   placingIcId,
   onSelectForPlace,
   customIcs,
   onSaveCustomIc,
   onDeleteCustomIc,
 }) => {
-  const bankIdx = Math.max(0, banks.indexOf(activeBank));
-  const knobAngle = -45 + bankIdx * (banks.length > 1 ? 90 / (banks.length - 1) : 0);
-  const isCustomBank = activeBank !== '74xx';
-
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
     y: number;
@@ -99,6 +93,81 @@ export const QuickIcDock: React.FC<QuickIcDockProps> = ({
     ic: IcDefinition;
     blueprint?: CustomIcBlueprint;
   } | null>(null);
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
+  const animRafRef = useRef<number | null>(null);
+  const targetScrollRef = useRef<number>(0);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateScrollArrows = useCallback(() => {
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = scrollRef.current;
+      if (!el) return;
+      const nextLeft = el.scrollLeft > 2;
+      const nextRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setCanScrollLeft((prev) => (prev === nextLeft ? prev : nextLeft));
+      setCanScrollRight((prev) => (prev === nextRight ? prev : nextRight));
+    });
+  }, []);
+
+  const animateScrollTo = useCallback((nextTarget: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    targetScrollRef.current = Math.max(0, Math.min(maxScroll, nextTarget));
+
+    if (animRafRef.current !== null) return;
+    const step = () => {
+      const container = scrollRef.current;
+      if (!container) {
+        animRafRef.current = null;
+        return;
+      }
+      const diff = targetScrollRef.current - container.scrollLeft;
+      if (Math.abs(diff) <= 0.5) {
+        container.scrollLeft = targetScrollRef.current;
+        animRafRef.current = null;
+        return;
+      }
+      container.scrollLeft += diff * 0.24;
+      animRafRef.current = window.requestAnimationFrame(step);
+    };
+    animRafRef.current = window.requestAnimationFrame(step);
+  }, []);
+
+  useEffect(() => {
+    updateScrollArrows();
+    const el = scrollRef.current;
+    const ro =
+      typeof ResizeObserver !== 'undefined' && el
+        ? new ResizeObserver(updateScrollArrows)
+        : null;
+    if (ro && el) ro.observe(el);
+    window.addEventListener('resize', updateScrollArrows);
+    return () => {
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+      if (animRafRef.current !== null) {
+        window.cancelAnimationFrame(animRafRef.current);
+        animRafRef.current = null;
+      }
+      ro?.disconnect();
+      window.removeEventListener('resize', updateScrollArrows);
+    };
+  }, [updateScrollArrows, customIcs.length]);
+
+  const scrollByDelta = (delta: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const base = animRafRef.current !== null ? targetScrollRef.current : el.scrollLeft;
+    animateScrollTo(base + delta);
+  };
 
   useEffect(() => {
     if (!ctxMenu) return;
@@ -153,76 +222,42 @@ export const QuickIcDock: React.FC<QuickIcDockProps> = ({
     evaluate: () => ({ outputs: {} }),
   });
 
-  const visibleCustomIcs = isCustomBank
-    ? customIcs.filter((bp) =>
-        activeBank === 'CUSTOM'
-          ? !bp.series || bp.series === 'CUSTOM'
-          : (bp.series || 'C-AA-XXXX') === activeBank
-      )
-    : [];
-
   return (
     <div className="quick-ic-dock">
-      {/* Rotary Bank Selector Knob + Load Cap */}
-      <div className="dock-knob-bay">
-        <Tooltip
-          content="Click rim to turn knob (74xx / Custom Series) • Right-click or click center cap to LOAD IC/Series (.json)"
-          relationship="description"
-          positioning="above"
+      {/* Metallic Recessed 2-Row Horizontal IC Bay with Smooth Edge Arrows */}
+      <div className="dock-chips-viewport">
+        <button
+          type="button"
+          className={`dock-scroll-arrow left ${canScrollLeft ? 'visible' : 'hidden'}`}
+          onClick={() => scrollByDelta(-180)}
+          aria-label="Scroll ICs left"
+          aria-hidden={!canScrollLeft}
+          tabIndex={canScrollLeft ? 0 : -1}
+          title="More ICs left"
         >
-          <div
-            className="rotary-knob-outer"
-            onClick={onTurnKnob}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              onLoadCustomFile();
-            }}
-            role="button"
-            tabIndex={0}
-            aria-label={`IC Bank Knob: ${activeBank}`}
-          >
-            <div
-              className="rotary-knob-dial"
-              style={{ transform: `rotate(${knobAngle}deg)` }}
-            >
-              <span className="rotary-knob-tick" />
-            </div>
-            <button
-              type="button"
-              className="rotary-knob-cap"
-              onClick={(e) => {
-                e.stopPropagation();
-                onLoadCustomFile();
-              }}
-              title="Load Custom IC or Series (.json)"
-            >
-              LOAD
-            </button>
-          </div>
-        </Tooltip>
+          ◀
+        </button>
 
-        <div className="dock-bank-meta">
-          <span className="dock-bank-name">{activeBank}</span>
-          {isCustomBank ? (
-            <button
-              type="button"
-              className="dock-save-ser-btn"
-              onClick={() => onSaveSeries(activeBank)}
-              disabled={visibleCustomIcs.length === 0}
-              title={`Save entire ${activeBank} series (.json)`}
-            >
-              SAVE SER
-            </button>
-          ) : (
-            <span className="dock-sub-hint">TURN / LOAD</span>
-          )}
-        </div>
-      </div>
-
-      {/* IC Chips in ESD Foam */}
-      <div className="dock-chips-row">
-        {!isCustomBank ? (
-          IC_CATALOG.map((ic) => (
+        <div
+          ref={scrollRef}
+          className="dock-chips-row"
+          onScroll={() => {
+            if (animRafRef.current === null && scrollRef.current) {
+              targetScrollRef.current = scrollRef.current.scrollLeft;
+            }
+            updateScrollArrows();
+          }}
+          onWheel={(e) => {
+            const el = scrollRef.current;
+            if (!el) return;
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+              const base =
+                animRafRef.current !== null ? targetScrollRef.current : el.scrollLeft;
+              animateScrollTo(base + e.deltaY);
+            }
+          }}
+        >
+          {IC_CATALOG.map((ic) => (
             <DraggableIcChip
               key={ic.id}
               ic={ic}
@@ -234,15 +269,8 @@ export const QuickIcDock: React.FC<QuickIcDockProps> = ({
                 setCtxMenu({ x: e.clientX, y: e.clientY, ic });
               }}
             />
-          ))
-        ) : visibleCustomIcs.length === 0 ? (
-          <div className="dock-empty-custom">
-            No custom ICs in <strong>{activeBank}</strong> yet — click{' '}
-            <strong>MAKE IC</strong> above or click <strong>LOAD</strong> on the
-            knob.
-          </div>
-        ) : (
-          visibleCustomIcs.map((bp) => {
+          ))}
+          {customIcs.map((bp) => {
             const def = toCustomIcDef(bp);
             return (
               <DraggableIcChip
@@ -259,8 +287,20 @@ export const QuickIcDock: React.FC<QuickIcDockProps> = ({
                 onDelete={() => onDeleteCustomIc(bp.id)}
               />
             );
-          })
-        )}
+          })}
+        </div>
+
+        <button
+          type="button"
+          className={`dock-scroll-arrow right ${canScrollRight ? 'visible' : 'hidden'}`}
+          onClick={() => scrollByDelta(180)}
+          aria-label="Scroll ICs right"
+          aria-hidden={!canScrollRight}
+          tabIndex={canScrollRight ? 0 : -1}
+          title="More ICs right"
+        >
+          ▶
+        </button>
       </div>
 
       {ctxMenu && (
@@ -314,4 +354,4 @@ export const QuickIcDock: React.FC<QuickIcDockProps> = ({
       />
     </div>
   );
-};
+});

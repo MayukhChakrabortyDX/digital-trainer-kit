@@ -158,11 +158,9 @@ export function IcTrainerPage() {
 
   const benchRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const customIcFileInputRef = useRef<HTMLInputElement | null>(null);
   const internalStatesRef = useRef<Record<string, Record<string, number>>>({});
   const wireDragJustStartedRef = useRef<boolean>(false);
   const [rearrangingWire, setRearrangingWire] = useState<JumperWire | null>(null);
-  const [activeBank, setActiveBank] = useState<string>('74xx');
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -724,21 +722,6 @@ export function IcTrainerPage() {
     return Array.from(set);
   }, [customIcs]);
 
-  const banks = useMemo(
-    () =>
-      existingSeries.length > 0
-        ? ['74xx', ...existingSeries]
-        : ['74xx', 'C-AA-XXXX'],
-    [existingSeries]
-  );
-
-  const handleTurnKnob = useCallback(() => {
-    setActiveBank((prev) => {
-      const idx = banks.indexOf(prev);
-      return banks[(idx + 1) % banks.length];
-    });
-  }, [banks]);
-
   const handleCreateCustomIc = useCallback((blueprint: CustomIcBlueprint) => {
     setCustomIcs((prev) => {
       const next = [...prev, blueprint];
@@ -746,7 +729,6 @@ export function IcTrainerPage() {
       saveCustomIcBlueprints(next);
       return next;
     });
-    setActiveBank((blueprint.series || 'C01-XX').toUpperCase());
   }, []);
 
   const handleDeleteCustomIc = useCallback((id: string) => {
@@ -769,75 +751,6 @@ export function IcTrainerPage() {
     a.click();
     URL.revokeObjectURL(url);
   }, []);
-
-  const handleSaveSeries = useCallback(
-    (seriesName: string) => {
-      const matching = customIcs.filter(
-        (bp) => (bp.series || 'C01-XX').toUpperCase() === seriesName
-      );
-      if (matching.length === 0) return;
-      const payload = {
-        version: 1,
-        series: seriesName,
-        ics: matching,
-      };
-      const json = JSON.stringify(payload, null, 2);
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${seriesName.toLowerCase()}.series.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    },
-    [customIcs]
-  );
-
-  const handleTriggerCustomLoad = useCallback(() => {
-    customIcFileInputRef.current?.click();
-  }, []);
-
-  const handleCustomIcFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        let imported: CustomIcBlueprint[] = [];
-        let targetSeries = 'C01-XX';
-
-        if (Array.isArray(parsed.ics) && typeof parsed.series === 'string') {
-          targetSeries = parsed.series.toUpperCase();
-          imported = (parsed.ics as CustomIcBlueprint[]).map((bp) => ({
-            ...bp,
-            series: (bp.series || targetSeries).toUpperCase(),
-          }));
-        } else if (parsed && typeof parsed.name === 'string' && parsed.pinBindings) {
-          targetSeries = (parsed.series || 'C01-XX').toUpperCase();
-          imported = [{ ...parsed, series: targetSeries }];
-        }
-
-        if (imported.length > 0) {
-          setCustomIcs((prev) => {
-            const byId = new Map(prev.map((x) => [x.id, x]));
-            for (const item of imported) {
-              byId.set(item.id, item);
-            }
-            const next = Array.from(byId.values());
-            registerCustomIcs(next);
-            saveCustomIcBlueprints(next);
-            return next;
-          });
-          setActiveBank(targetSeries);
-        }
-      } catch {
-        // Ignore malformed JSON
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
 
   const connectedSockets = useMemo(() => {
     const set = new Set<string>();
@@ -930,13 +843,6 @@ export function IcTrainerPage() {
             style={{ display: 'none' }}
             onChange={handleFileChange}
           />
-          <input
-            ref={customIcFileInputRef}
-            type="file"
-            accept=".json,application/json"
-            style={{ display: 'none' }}
-            onChange={handleCustomIcFileChange}
-          />
 
           {/* DT-241 3-Column Body: Left Inputs | Center Dual Breadboards | Right Outputs */}
           <div className="dt-body-grid">
@@ -985,14 +891,7 @@ export function IcTrainerPage() {
                 />
               </div>
 
-              <div className="dt-bb-caption">SOLDERLESS BREADBOARDS</div>
-
               <QuickIcDock
-                activeBank={activeBank}
-                banks={banks}
-                onTurnKnob={handleTurnKnob}
-                onLoadCustomFile={handleTriggerCustomLoad}
-                onSaveSeries={handleSaveSeries}
                 placingIcId={placingIcId}
                 onSelectForPlace={(icId) => {
                   setWireStart(null);

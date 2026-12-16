@@ -298,27 +298,41 @@ export function runSimulation(params: {
   // Phase 1: Settle combinational logic before clock edge
   settleCombinational(prevInternalStates);
 
-  // Phase 2: Capture any synchronous clock edges once
+  // Phase 2 & 3: Capture synchronous clock edges and propagate across ripple/cascaded stages
   if (allowSequentialEdge) {
-    for (const placed of placedIcs) {
-      const def = getIcDefinition(placed.icId);
-      if (!def || !icPowerStatus[placed.id]?.powered) continue;
-      const board = placed.board ?? 1;
-      const evalResult = def.evaluate({
-        readPin: (pin) =>
-          getNetLevel(getIcPinHoleId(pin, def.pinCount, placed.startCol, board)),
-        prevState: prevInternalStates[placed.id] ?? {},
-        allowEdge: true,
-      });
-      if (evalResult.nextState) {
-        nextInternalStates[placed.id] = evalResult.nextState;
+    const workingStates: Record<string, Record<string, number>> = { ...prevInternalStates };
+    const MAX_RIPPLE_PASSES = 6;
+    for (let rPass = 0; rPass < MAX_RIPPLE_PASSES; rPass++) {
+      let anyEdgeChanged = false;
+      for (const placed of placedIcs) {
+        const def = getIcDefinition(placed.icId);
+        if (!def || !icPowerStatus[placed.id]?.powered) continue;
+        const board = placed.board ?? 1;
+        const prev = workingStates[placed.id] ?? {};
+        const evalResult = def.evaluate({
+          readPin: (pin) =>
+            getNetLevel(getIcPinHoleId(pin, def.pinCount, placed.startCol, board)),
+          prevState: prev,
+          allowEdge: true,
+        });
+        if (evalResult.nextState) {
+          const next = evalResult.nextState;
+          const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+          let differs = false;
+          for (const k of keys) {
+            if (prev[k] !== next[k]) {
+              differs = true;
+              break;
+            }
+          }
+          workingStates[placed.id] = next;
+          nextInternalStates[placed.id] = next;
+          if (differs) anyEdgeChanged = true;
+        }
       }
+      if (!anyEdgeChanged) break;
+      settleCombinational(workingStates);
     }
-  }
-
-  // Phase 3: Propagate updated sequential outputs to downstream gates and LEDs
-  if (Object.keys(nextInternalStates).length > 0) {
-    settleCombinational(nextInternalStates);
   }
 
   // Collect warnings for conflicts

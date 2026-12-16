@@ -14,30 +14,30 @@ const PALETTES: Record<
 > = {
   red: {
     core: '#ffffff',
-    mid: '#ff3b3b',
-    edge: '#b91c1c',
-    rim: '#450a0a',
-    glow: 'rgba(239, 68, 68, 0.75)',
+    mid: '#ff2424',
+    edge: '#dc2626',
+    rim: '#7f1d1d',
+    glow: 'rgba(239, 68, 68, 0.85)',
   },
   green: {
     core: '#ffffff',
-    mid: '#22c55e',
-    edge: '#15803d',
-    rim: '#052e16',
-    glow: 'rgba(34, 197, 94, 0.75)',
+    mid: '#22ff66',
+    edge: '#16a34a',
+    rim: '#14532d',
+    glow: 'rgba(34, 197, 94, 0.85)',
   },
   amber: {
-    core: '#fff7ed',
-    mid: '#f97316',
-    edge: '#c2410c',
-    rim: '#431407',
-    glow: 'rgba(249, 115, 22, 0.75)',
+    core: '#fffbeb',
+    mid: '#ff981a',
+    edge: '#ea580c',
+    rim: '#7c2d12',
+    glow: 'rgba(249, 115, 22, 0.85)',
   },
   off: {
-    core: '#e2e8f0',
-    mid: '#94a3b8',
-    edge: '#475569',
-    rim: '#1e293b',
+    core: '#334155',
+    mid: '#1e293b',
+    edge: '#0f172a',
+    rim: '#020617',
     glow: 'transparent',
   },
 };
@@ -73,8 +73,8 @@ export const Led3D: React.FC<Led3DProps> = ({ state, size = 26, title }) => {
         </radialGradient>
         {isLit && (
           <radialGradient id={`glow-${uid}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={p.mid} stopOpacity="0.85" />
-            <stop offset="45%" stopColor={p.mid} stopOpacity="0.38" />
+            <stop offset="0%" stopColor={p.mid} stopOpacity="0.92" />
+            <stop offset="45%" stopColor={p.mid} stopOpacity="0.46" />
             <stop offset="100%" stopColor={p.mid} stopOpacity="0" />
           </radialGradient>
         )}
@@ -104,7 +104,15 @@ export const Led3D: React.FC<Led3DProps> = ({ state, size = 26, title }) => {
       <circle cx="16" cy="16" r="12" fill="#0f172a" />
 
       {/* 3D Epoxy Dome */}
-      <circle cx="16" cy="16" r="10.8" fill={`url(#dome-${uid})`} />
+      <circle
+        cx="16"
+        cy="16"
+        r="10.8"
+        fill={`url(#dome-${uid})`}
+        stroke={isLit ? p.core : '#020617'}
+        strokeOpacity={isLit ? 0.45 : 0.9}
+        strokeWidth="0.8"
+      />
 
       {/* Subtle internal LED die/cup silhouette */}
       <rect
@@ -121,13 +129,18 @@ export const Led3D: React.FC<Led3DProps> = ({ state, size = 26, title }) => {
       <path
         d="M 9.2 13.5 A 7.5 7.5 0 0 1 18.2 7.6"
         fill="none"
-        stroke="rgba(255,255,255,0.72)"
+        stroke={isLit ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.28)'}
         strokeWidth="1.9"
         strokeLinecap="round"
         pointerEvents="none"
       />
       {/* Crisp specular pinpoint */}
-      <circle cx="11.5" cy="11" r="1.4" fill="rgba(255,255,255,0.9)" />
+      <circle
+        cx="11.5"
+        cy="11"
+        r="1.4"
+        fill={isLit ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.35)'}
+      />
     </svg>
   );
 };

@@ -181,13 +181,23 @@ export function compileCustomIc(bp: CustomIcBlueprint): IcDefinition {
   };
 }
 
+const CUSTOM_BLUEPRINT_MAP: Record<string, CustomIcBlueprint> = {};
+
 export function registerCustomIcs(blueprints: CustomIcBlueprint[]): void {
   for (const key of Object.keys(CUSTOM_IC_MAP)) {
     delete CUSTOM_IC_MAP[key];
   }
+  for (const key of Object.keys(CUSTOM_BLUEPRINT_MAP)) {
+    delete CUSTOM_BLUEPRINT_MAP[key];
+  }
   for (const bp of blueprints) {
     CUSTOM_IC_MAP[bp.id] = compileCustomIc(bp);
+    CUSTOM_BLUEPRINT_MAP[bp.id] = bp;
   }
+}
+
+export function getRegisteredCustomBlueprint(id: string): CustomIcBlueprint | undefined {
+  return CUSTOM_BLUEPRINT_MAP[id];
 }
 
 export function loadCustomIcBlueprints(): CustomIcBlueprint[] {

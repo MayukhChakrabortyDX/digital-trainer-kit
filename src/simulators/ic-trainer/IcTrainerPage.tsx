@@ -8,6 +8,7 @@ import {
 } from '@dnd-kit/core';
 import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
 import { Breadboard } from './components/Breadboard';
+import { CircuitAnalysisModal } from './components/CircuitAnalysisModal';
 import { ConvertToIcModal } from './components/ConvertToIcModal';
 import { InputColumn, OutputColumn } from './components/IoPanel';
 import { BottomClockBar, TopPowerBar } from './components/PowerAndClockPanel';
@@ -137,6 +138,7 @@ export function IcTrainerPage() {
   });
   const [convertModalOpen, setConvertModalOpen] = useState<boolean>(false);
   const [convertModalKey, setConvertModalKey] = useState<number>(0);
+  const [analysisOpen, setAnalysisOpen] = useState<boolean>(false);
 
   const [wireColor, setWireColor] = useState<string>('#3b82f6');
   const [wireStart, setWireStart] = useState<string | null>(null);
@@ -822,6 +824,7 @@ export function IcTrainerPage() {
               setConvertModalKey((k) => k + 1);
               setConvertModalOpen(true);
             }}
+            onOpenAnalysis={() => setAnalysisOpen(true)}
             onSaveCircuit={handleSaveCircuit}
             onLoadCircuit={handleTriggerLoad}
             onSaveSession={handleSaveSession}
@@ -956,6 +959,15 @@ export function IcTrainerPage() {
           wires={wires}
           existingSeries={existingSeries}
           onCreateCustomIc={handleCreateCustomIc}
+        />
+      )}
+
+      {analysisOpen && (
+        <CircuitAnalysisModal
+          isOpen={analysisOpen}
+          onClose={() => setAnalysisOpen(false)}
+          placedIcs={placedIcs}
+          wires={wires}
         />
       )}
     </DndContext>

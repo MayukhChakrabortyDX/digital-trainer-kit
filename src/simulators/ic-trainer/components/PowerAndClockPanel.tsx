@@ -13,6 +13,7 @@ interface TopPowerBarProps {
   wireColor: string;
   onChangeWireColor: (hex: string) => void;
   onOpenConvertToIc: () => void;
+  onOpenAnalysis: () => void;
   onSaveCircuit: () => void;
   onLoadCircuit: () => void;
   onSaveSession: () => void;
@@ -34,6 +35,7 @@ export const TopPowerBar: React.FC<TopPowerBarProps> = React.memo(({
   wireColor,
   onChangeWireColor,
   onOpenConvertToIc,
+  onOpenAnalysis,
   onSaveCircuit,
   onLoadCircuit,
   onSaveSession,
@@ -199,6 +201,14 @@ export const TopPowerBar: React.FC<TopPowerBarProps> = React.memo(({
                 onClick={() => runAction(onOpenConvertToIc)}
               >
                 MAKE IC
+              </button>
+              <button
+                type="button"
+                className="hw-action-item accent"
+                role="menuitem"
+                onClick={() => runAction(onOpenAnalysis)}
+              >
+                ANALYSIS (A4)
               </button>
               <button
                 type="button"

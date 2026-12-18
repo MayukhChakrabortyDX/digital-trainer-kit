@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { LAB_PRESETS } from '../data/presets';
 import { registerCustomIcs } from './customIc';
+import { analyzeDigitalCircuit } from './circuitAnalyzer';
 import { runSimulation } from './simulator';
 
 describe('Digital IC Trainer Kit Simulator', () => {
@@ -362,5 +363,186 @@ describe('Digital IC Trainer Kit Simulator', () => {
     const c2 = stepClk(false);
     expect(c2.ledStates[0]).toBe('LOW');
     expect(c2.ledStates[1]).toBe('HIGH');
+  });
+
+  test('analyzeDigitalCircuit extracts gates, Boolean SOP, truth table, and IC pin configs for Half Adder', () => {
+    const ha = LAB_PRESETS.find((p) => p.id === 'half-adder')!;
+    const report = analyzeDigitalCircuit(ha.ics, ha.wires);
+    expect(report.requiredIcs.length).toBe(2);
+    expect(report.gates.length).toBe(2);
+    expect(report.truthTable.inputLabels).toEqual(['S0', 'S1']);
+    expect(report.truthTable.outputLabels).toEqual(['L0', 'L1']);
+    expect(report.truthTable.rows.length).toBe(4);
+    const sumExpr = report.expressions.find((e) => e.outputLabel === 'L0')!;
+    const carryExpr = report.expressions.find((e) => e.outputLabel === 'L1')!;
+    expect(sumExpr.symbolicExpr).toContain('⊕');
+    expect(sumExpr.simplifiedSop).toContain("S0'·S1");
+    expect(sumExpr.simplifiedSop).toContain("S0·S1'");
+    expect(sumExpr.sopTerms.length).toBe(2);
+    expect(carryExpr.simplifiedSop).toBe('S0·S1');
+    expect(report.requiredIcs.map((r) => r.icId).sort()).toEqual(['7408', '7486']);
+  });
+
+  test('analyzeDigitalCircuit matches single 7411 IC with 3 inputs and 1 output as a single 3-input AND gate', () => {
+    const ics = [{ id: 'u1', icId: '7411', startCol: 1, board: 1 as const }];
+    // 7411 (14-pin, col 1..7): VCC=14 (bb1:E:1), GND=7 (bb1:F:7)
+    // Gate 2: inputs pins 3,4,5 (bb1:F:3,4,5), output pin 6 (bb1:F:6)
+    const wires = [
+      { id: 'wv', from: 'kit:vcc:0', to: 'bb1:E:1', color: '#ef4444' },
+      { id: 'wg', from: 'kit:gnd:0', to: 'bb1:F:7', color: '#111827' },
+      { id: 'w1', from: 'kit:in:0', to: 'bb1:F:3', color: '#3b82f6' },
+      { id: 'w2', from: 'kit:in:1', to: 'bb1:F:4', color: '#3b82f6' },
+      { id: 'w3', from: 'kit:in:2', to: 'bb1:F:5', color: '#3b82f6' },
+      { id: 'wo', from: 'bb1:F:6', to: 'kit:out:0', color: '#f59e0b' },
+    ];
+    const report = analyzeDigitalCircuit(ics, wires);
+    expect(report.gates.length).toBe(1);
+    expect(report.gates[0].kind).toBe('AND');
+    expect(report.gates[0].inputPins.length).toBe(3);
+    expect(report.requiredIcs.map((r) => r.icId)).toEqual(['7411']);
+    expect(report.expressions[0].simplifiedSop).toBe('S0·S1·S2');
+  });
+
+  test('analyzeDigitalCircuit decomposes a 4:1 MUX (74153) into pure logic gates and 7404/7411/7432 ICs', () => {
+    const ics: PlacedIc[] = [{ id: 'mux1', icId: '74153', startCol: 1, board: 1 }];
+    // 74153 pins on BB1 col 1..8 (pinCount=16):
+    // Pin 16 VCC, Pin 8 GND, Pin 1 (/1G) LOW, Pin 14 (A/S0), Pin 2 (B/S1)
+    // Data inputs: Pin 6 (1C0), Pin 5 (1C1), Pin 4 (1C2), Pin 3 (1C3), Output: Pin 7 (1Y)
+    // bottom row pins 1..8 -> bb1:F:1..8; top row pins 16..9 -> bb1:E:1..8
+    const muxWires: JumperWire[] = [
+      { id: 'wv', from: 'kit:vcc:0', to: 'bb1:E:1', color: '#ef4444' }, // Pin 16 VCC
+      { id: 'wg', from: 'kit:gnd:0', to: 'bb1:F:8', color: '#111827' }, // Pin 8 GND
+      { id: 'wen', from: 'kit:gnd:0', to: 'bb1:F:1', color: '#111827' }, // Pin 1 (/1G = 0)
+      { id: 'ws0', from: 'kit:in:0', to: 'bb1:E:3', color: '#3b82f6' }, // Pin 14 (A = S0)
+      { id: 'ws1', from: 'kit:in:1', to: 'bb1:F:2', color: '#3b82f6' }, // Pin 2 (B = S1)
+      { id: 'wd0', from: 'kit:in:2', to: 'bb1:F:6', color: '#22c55e' }, // Pin 6 (1C0 = S2)
+      { id: 'wd1', from: 'kit:in:3', to: 'bb1:F:5', color: '#22c55e' }, // Pin 5 (1C1 = S3)
+      { id: 'wd2', from: 'kit:in:4', to: 'bb1:F:4', color: '#22c55e' }, // Pin 4 (1C2 = S4)
+      { id: 'wd3', from: 'kit:in:5', to: 'bb1:F:3', color: '#22c55e' }, // Pin 3 (1C3 = S5)
+      { id: 'wy', from: 'bb1:F:7', to: 'kit:out:0', color: '#f59e0b' }, // Pin 7 (1Y = L0)
+    ];
+
+    const report = analyzeDigitalCircuit(ics, muxWires);
+    expect(report.gates.some((g) => g.kind === 'BLOCK')).toBe(false);
+    expect(report.gates.some((g) => g.kind === 'NOT')).toBe(true);
+    expect(report.gates.some((g) => g.kind === 'AND')).toBe(true);
+    expect(report.gates.some((g) => g.kind === 'OR')).toBe(true);
+    expect(
+      report.gates.filter((g) => g.kind === 'OR').every((g) => g.inputPins.length === 2)
+    ).toBe(true);
+
+    const icIds = report.requiredIcs.map((r) => r.icId).sort();
+    expect(icIds).toEqual(['7404', '7411', '7432']);
+
+    // 6 inputs (2^6 = 64 states) should compress to 8 don't-care rows for a 4:1 MUX
+    expect(report.truthTable.rawRowCount).toBe(64);
+    expect(report.truthTable.rows.length).toBe(8);
+    expect(report.truthTable.rows.every((r) => r.inputs.includes('X'))).toBe(true);
+    expect(report.truthTable.inputGroups).toEqual([['S0', 'S1', 'S2', 'S3', 'S4', 'S5']]);
+
+    // Skipping S2 isolates [A0, A1] and [B0, B1, B2, B3] while keeping all 6 input columns
+    const gappedWires = muxWires.map((w) => {
+      if (w.from === 'kit:in:2') return { ...w, from: 'kit:in:3' };
+      if (w.from === 'kit:in:3') return { ...w, from: 'kit:in:4' };
+      if (w.from === 'kit:in:4') return { ...w, from: 'kit:in:5' };
+      if (w.from === 'kit:in:5') return { ...w, from: 'kit:in:6' };
+      return w;
+    });
+    const gappedReport = analyzeDigitalCircuit(ics, gappedWires);
+    expect(gappedReport.truthTable.inputLabels).toEqual(['A0', 'A1', 'B0', 'B1', 'B2', 'B3']);
+    expect(gappedReport.truthTable.inputGroups).toEqual([
+      ['A0', 'A1'],
+      ['B0', 'B1', 'B2', 'B3'],
+    ]);
+    expect(gappedReport.truthTable.rows.length).toBe(8);
+    // Group 1 (A0, A1) must preserve all 4 unique combinations with zero 'X's
+    const g1Combos = new Set(gappedReport.truthTable.rows.map((r) => `${r.inputs[0]}${r.inputs[1]}`));
+    expect(Array.from(g1Combos).sort()).toEqual(['00', '01', '10', '11']);
+  });
+
+  test('analyzeDigitalCircuit expands custom ICs into their real internal gates (7411, 7432, 7404)', () => {
+    // Build a custom IC internally using 7404 (NOT), 7411 (3-in AND), and 7432 (2-in OR)
+    const innerIcs: PlacedIc[] = [
+      { id: 'i_inv', icId: '7404', startCol: 1, board: 1 },
+      { id: 'i_and', icId: '7411', startCol: 10, board: 1 },
+      { id: 'i_or', icId: '7432', startCol: 20, board: 1 },
+    ];
+    // 7404 Gate1: in=1 (bb1:F:1), out=2 (bb1:F:2)
+    // 7411 Gate2: in=3,4,5 (bb1:F:12,13,14), out=6 (bb1:F:15)
+    // 7432 Gate1: in=1,2 (bb1:F:20,21), out=3 (bb1:F:22)
+    const innerWires: JumperWire[] = [
+      { id: 'iv', from: 'kit:vcc:0', to: 'bb1:E:1', color: '#ef4444' },
+      { id: 'ig', from: 'kit:gnd:0', to: 'bb1:F:7', color: '#111827' },
+      { id: 'av', from: 'kit:vcc:0', to: 'bb1:E:10', color: '#ef4444' },
+      { id: 'ag', from: 'kit:gnd:0', to: 'bb1:F:16', color: '#111827' },
+      { id: 'ov', from: 'kit:vcc:0', to: 'bb1:E:20', color: '#ef4444' },
+      { id: 'og', from: 'kit:gnd:0', to: 'bb1:F:26', color: '#111827' },
+      { id: 'w1', from: 'kit:in:0', to: 'bb1:F:1', color: '#3b82f6' }, // S0 -> NOT
+      { id: 'w2', from: 'bb1:F:2', to: 'bb1:F:12', color: '#3b82f6' }, // !S0 -> 3-in AND
+      { id: 'w3', from: 'kit:in:1', to: 'bb1:F:13', color: '#3b82f6' }, // S1 -> 3-in AND
+      { id: 'w4', from: 'kit:in:2', to: 'bb1:F:14', color: '#3b82f6' }, // S2 -> 3-in AND
+      { id: 'w5', from: 'bb1:F:15', to: 'bb1:F:20', color: '#22c55e' }, // AND -> OR
+      { id: 'w6', from: 'kit:in:3', to: 'bb1:F:21', color: '#22c55e' }, // S3 -> OR
+      { id: 'w7', from: 'bb1:F:22', to: 'kit:out:0', color: '#f59e0b' }, // OR -> L0
+    ];
+
+    const customBp = {
+      id: 'C-TEST-01',
+      name: 'C-TEST-01',
+      description: 'Test 7411+7432+7404',
+      pinCount: 8 as const,
+      vccPin: 8,
+      gndPin: 4,
+      ics: innerIcs,
+      wires: innerWires,
+      pinBindings: {
+        1: { label: 'S0', direction: 'INPUT' as const, sourceNodeId: 'kit:in:0' },
+        2: { label: 'S1', direction: 'INPUT' as const, sourceNodeId: 'kit:in:1' },
+        3: { label: 'S2', direction: 'INPUT' as const, sourceNodeId: 'kit:in:2' },
+        5: { label: 'S3', direction: 'INPUT' as const, sourceNodeId: 'kit:in:3' },
+        6: { label: 'L0', direction: 'OUTPUT' as const, sourceNodeId: 'kit:out:0' },
+      },
+      createdAt: '2026-12-18',
+    };
+    registerCustomIcs([customBp]);
+
+    // Place C-TEST-01 on BB-1 col 1 (8-pin: bottom 1..4 = F1..F4, top 8..5 = E1..E4)
+    const outerIcs: PlacedIc[] = [{ id: 'u1', icId: 'C-TEST-01', startCol: 1, board: 1 }];
+    const outerWires: JumperWire[] = [
+      { id: 'ov', from: 'kit:vcc:0', to: 'bb1:E:1', color: '#ef4444' },
+      { id: 'og', from: 'kit:gnd:0', to: 'bb1:F:4', color: '#111827' },
+      { id: 'o1', from: 'kit:in:0', to: 'bb1:F:1', color: '#3b82f6' },
+      { id: 'o2', from: 'kit:in:1', to: 'bb1:F:2', color: '#3b82f6' },
+      { id: 'o3', from: 'kit:in:2', to: 'bb1:F:3', color: '#3b82f6' },
+      { id: 'o4', from: 'kit:in:3', to: 'bb1:E:4', color: '#22c55e' },
+      { id: 'o5', from: 'bb1:E:3', to: 'kit:out:0', color: '#f59e0b' },
+    ];
+
+    const report = analyzeDigitalCircuit(outerIcs, outerWires);
+    expect(report.gates.some((g) => g.kind === 'BLOCK')).toBe(false);
+    const andGates = report.gates.filter((g) => g.kind === 'AND');
+    const orGates = report.gates.filter((g) => g.kind === 'OR');
+    const notGates = report.gates.filter((g) => g.kind === 'NOT');
+    expect(andGates.length).toBe(1);
+    expect(andGates[0].inputPins.length).toBe(3); // exact 3-input AND from 7411
+    expect(orGates.length).toBe(1);
+    expect(orGates[0].inputPins.length).toBe(2); // exact 2-input OR from 7432
+    expect(notGates.length).toBe(1);
+    expect(report.requiredIcs.map((r) => r.icId).sort()).toEqual(['7404', '7411', '7432']);
+  });
+
+  test('analyzeDigitalCircuit creates direct edges for input-to-output pass-throughs (e.g. L3 = S3)', () => {
+    const wires: JumperWire[] = [
+      { id: 'w1', from: 'kit:in:3', to: 'kit:out:3', color: '#22c55e' },
+    ];
+    const report = analyzeDigitalCircuit([], wires);
+    expect(report.inputs.length).toBe(1);
+    expect(report.outputs.length).toBe(1);
+    expect(report.edges).toEqual([
+      expect.objectContaining({
+        fromId: 'IN:kit:in:3',
+        toId: 'OUT:kit:out:3',
+      }),
+    ]);
   });
 });

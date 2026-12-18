@@ -1534,6 +1534,1047 @@
   color: #475569;
 }
 
+/* Full-screen Flat & Minimal Circuit Analysis Viewer */
+.hw-modal-backdrop.a4-modal-backdrop {
+  padding: 0;
+  background: #f1f5f9;
+  backdrop-filter: none;
+}
+
+.hw-modal-chassis.a4-modal-shell {
+  width: 100vw;
+  max-width: 100vw !important;
+  height: 100vh;
+  max-height: 100vh !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden !important;
+}
+
+.hw-modal-chassis.a4-modal-shell.a4-flat-shell {
+  background: #f1f5f9;
+  border: none;
+  border-bottom: none;
+  border-radius: 0;
+  padding: 0;
+  gap: 0;
+  box-shadow: none;
+}
+
+.a4-flat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.a4-flat-kicker {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.a4-flat-title {
+  margin: 1px 0 0;
+  font-family: 'DM Sans', var(--font-sans), sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.a4-flat-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.a4-flat-btn {
+  appearance: none;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.a4-flat-btn:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.a4-flat-btn-primary {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+}
+
+.a4-flat-btn-primary:hover {
+  background: #1e293b;
+  border-color: #1e293b;
+}
+
+.a4-flat-btn-sm {
+  padding: 4px 9px;
+  font-size: 11px;
+}
+
+.a4-section-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.a4-diag-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.a4-grp-place-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 3px 2px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.a4-grp-place-lbl {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.a4-seg-group {
+  display: inline-flex;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.a4-seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #475569;
+  padding: 4px 10px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.a4-seg-btn + .a4-seg-btn {
+  border-left: 1px solid #cbd5e1;
+}
+
+.a4-seg-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.a4-diag-hint {
+  font-size: 10.5px;
+  color: #64748b;
+}
+
+.a4-preview-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 24px 28px;
+  background: #f1f5f9;
+  border-radius: 0;
+  border: none;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+}
+
+.a4-preview-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.a4-preview-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.a4-preview-scroll::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+  border: 2px solid #f1f5f9;
+}
+
+.a4-preview-scroll::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.a4-pages-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.a4-print-sheet {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  min-height: 297mm;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 10mm 13mm;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-family: 'DM Sans', var(--font-sans), sans-serif;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.a4-compact-mode {
+  gap: 10px;
+  padding: 8mm 11mm;
+}
+
+.a4-sheet-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+}
+
+.a4-compact-mode .a4-sheet-body {
+  gap: 11px;
+}
+
+.a4-compact-mode .a4-sheet-header {
+  padding-bottom: 10px;
+}
+
+.a4-compact-mode .a4-section {
+  gap: 6px;
+}
+
+.a4-compact-mode .a4-logic-svg {
+  max-height: 190px;
+}
+
+.a4-compact-mode .a4-dip-svg {
+  max-height: 92px;
+}
+
+.a4-compact-mode .a4-ic-card {
+  padding: 6px 8px;
+}
+
+.a4-compact-mode .a4-ic-card-head {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+}
+
+.a4-compact-mode .a4-ic-summary-list {
+  margin-bottom: 6px;
+}
+
+.a4-compact-mode .a4-table th,
+.a4-compact-mode .a4-table td {
+  padding: 5px 8px;
+}
+
+.a4-compact-mode .a4-tt-table th,
+.a4-compact-mode .a4-tt-table td {
+  padding: 3px 6px;
+}
+
+.a4-sheet-header-compact {
+  align-items: center;
+  padding-bottom: 10px;
+}
+
+.a4-running-title {
+  margin: 2px 0 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.a4-running-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.a4-sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 16px;
+  gap: 16px;
+}
+
+.a4-uni {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.a4-title {
+  margin: 4px 0 0;
+  font-family: 'DM Sans', var(--font-sans), sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.a4-subtitle {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.a4-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 190px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 10px;
+}
+
+.a4-meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #64748b;
+}
+
+.a4-meta-row strong {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.a4-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  break-inside: avoid;
+}
+
+.a4-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.a4-section-num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #475569;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.a4-section-title {
+  margin: 0;
+  font-family: 'DM Sans', var(--font-sans), sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: -0.015em;
+}
+
+.a4-report-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+
+.a4-obs-section {
+  margin-top: 4px;
+}
+
+.a4-obs-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.a4-obs-line {
+  border-bottom: 1px dashed #cbd5e1;
+  height: 8px;
+}
+
+.a4-signoff-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 22px;
+}
+
+.a4-signoff-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-family: 'DM Sans', var(--font-sans), sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.a4-signoff-line {
+  border-bottom: 1px solid #64748b;
+  height: 20px;
+}
+
+.a4-diagram-box {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.a4-logic-svg {
+  width: 100%;
+  max-height: 340px;
+  display: block;
+}
+
+/* Minimal rounded docs-style table wrapper with crisp readable contrast */
+.a4-table-wrap {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.a4-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'JetBrains Mono', var(--font-mono), monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+}
+
+.a4-table th,
+.a4-table td {
+  border: none;
+  padding: 10px 14px;
+  text-align: left;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.a4-table th + th,
+.a4-table td + td {
+  border-left: 1px solid #cbd5e1;
+}
+
+.a4-table thead th {
+  font-family: 'DM Sans', var(--font-sans), sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: #e9edf2;
+  border-bottom: 1.5px solid #94a3b8;
+}
+
+.a4-table tbody tr + tr td {
+  border-top: 1px solid #e2e8f0;
+}
+
+.a4-mono {
+  font-family: 'JetBrains Mono', var(--font-mono), monospace;
+  font-size: 11px;
+  color: #0f172a;
+}
+
+.a4-mono-bold {
+  font-family: 'JetBrains Mono', var(--font-mono), monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.a4-tt-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.a4-tt-sub-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  break-inside: avoid;
+}
+
+.a4-tt-sub-title {
+  font-family: 'DM Sans', var(--font-sans), sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #334155;
+  letter-spacing: 0.01em;
+}
+
+.a4-tt-table th,
+.a4-tt-table td {
+  text-align: center;
+  font-family: 'JetBrains Mono', var(--font-mono), monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 7px 10px;
+  color: #0f172a;
+}
+
+.a4-tt-in,
+.a4-tt-out {
+  background: #e9edf2 !important;
+  color: #0f172a !important;
+  font-weight: 700 !important;
+}
+
+.a4-tt-out-cell.hi {
+  font-weight: 700;
+  color: #065f46;
+  background: #ecfdf5;
+}
+
+.a4-tt-in-cell.dc {
+  color: #475569;
+  font-style: italic;
+  font-size: 10.5px;
+  font-weight: 500;
+  background: #f8fafc;
+}
+
+.a4-tt-prefix-cell {
+  font-weight: 700;
+  color: #0f172a;
+  vertical-align: middle;
+  background: #f8fafc;
+}
+
+.a4-tt-block-alt td:not(.a4-tt-out-cell.hi):not(.a4-tt-in-cell.dc) {
+  background: #f8fafc;
+}
+
+.a4-tt-table tbody tr + tr td {
+  border-top: 1px solid #e2e8f0;
+}
+
+.a4-tt-block-start td {
+  border-top: 1.5px solid #94a3b8 !important;
+}
+
+.a4-tt-group-hdr {
+  font-family: 'DM Sans', var(--font-sans), sans-serif !important;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+  padding: 6.5px 10px;
+  border-bottom: 1px solid #94a3b8 !important;
+}
+
+/* Clear vertical columnar rule between major groups */
+.a4-tt-group-start {
+  border-left: 1.5px solid #64748b !important;
+  padding-left: 12px !important;
+}
+
+.a4-ic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.a4-ic-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #ffffff;
+  break-inside: avoid;
+}
+
+.a4-ic-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.a4-ic-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.a4-ic-card-title strong {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.a4-ic-card-sub {
+  font-size: 10px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.a4-ic-card-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.a4-bool-math {
+  font-family: 'JetBrains Mono', var(--font-mono), monospace;
+  font-size: 11.5px;
+  color: #0f172a;
+  letter-spacing: 0.1px;
+}
+
+.a4-sop-cell {
+  font-weight: 600;
+}
+
+.a4-bool-term {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.a4-bool-lit {
+  display: inline-block;
+  line-height: 1.1;
+}
+
+.a4-bool-bar {
+  display: inline-block;
+  border-top: 1.5px solid #0f172a;
+  padding-top: 1px;
+  margin-top: 1px;
+  line-height: 1.05;
+}
+
+.a4-bool-op {
+  margin: 0 3px;
+  font-weight: 600;
+}
+
+.a4-ic-summary-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.a4-ic-summary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #f8fafc;
+  font-size: 10.5px;
+}
+
+.a4-ic-qty {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: #0284c7;
+}
+
+.a4-ic-part {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.a4-ic-desc {
+  color: #475569;
+}
+
+.a4-ic-pinout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.a4-dip-svg {
+  width: 100%;
+  max-height: 155px;
+  display: block;
+}
+
+.a4-pin-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+
+.a4-pin-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  padding: 2px 4px;
+  background: #f8fafc;
+  border-radius: 3px;
+}
+
+.a4-pin-num {
+  font-weight: 800;
+  color: #0284c7;
+  min-width: 22px;
+}
+
+.a4-pin-name {
+  font-weight: 700;
+  color: #0f172a;
+  min-width: 28px;
+}
+
+.a4-pin-conn {
+  color: #475569;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.a4-note,
+.a4-empty-note {
+  font-size: 10.5px;
+  color: #64748b;
+  font-style: italic;
+}
+
+.a4-table-caption {
+  margin-top: 6px;
+  text-align: center;
+  font-family: 'DM Sans', var(--font-sans), sans-serif;
+  font-size: 10px;
+  color: #64748b;
+  font-style: italic;
+  line-height: 1.35;
+}
+
+.a4-tt-sub-title.a4-table-caption {
+  font-style: normal;
+  font-weight: 600;
+  color: #475569;
+  margin-top: 5px;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 8mm 11mm;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body > *:not(.a4-modal-backdrop) {
+    display: none !important;
+  }
+  .hw-modal-backdrop.a4-modal-backdrop,
+  .hw-modal-chassis.a4-modal-shell,
+  .hw-modal-chassis.a4-modal-shell.a4-flat-shell,
+  .a4-preview-scroll {
+    position: static !important;
+    display: block !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    backdrop-filter: none !important;
+  }
+  .a4-no-print {
+    display: none !important;
+  }
+  .a4-pages-stack {
+    display: block !important;
+  }
+  .a4-print-sheet {
+    position: static !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 277mm !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .a4-sheet-body {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    gap: 14px !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  .a4-compact-mode .a4-sheet-body {
+    gap: 8px !important;
+  }
+  .a4-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+  .a4-sheet-header {
+    padding-bottom: 10px !important;
+    margin-bottom: 12px !important;
+    flex-wrap: wrap !important;
+  }
+  .a4-title {
+    font-size: 18px !important;
+  }
+  .a4-section {
+    display: block !important;
+    margin-bottom: 12px !important;
+    break-inside: auto;
+  }
+  .a4-compact-mode .a4-section {
+    margin-bottom: 6px !important;
+  }
+  .a4-compact-mode .a4-sheet-header {
+    padding-bottom: 6px !important;
+    margin-bottom: 6px !important;
+  }
+  .a4-compact-mode .a4-logic-svg {
+    max-height: 155px !important;
+  }
+  .a4-compact-mode .a4-ic-summary-list {
+    margin-bottom: 5px !important;
+  }
+  .a4-compact-mode .a4-ic-card {
+    padding: 4px 7px !important;
+    margin-bottom: 5px !important;
+  }
+  .a4-compact-mode .a4-dip-svg {
+    max-height: 82px !important;
+  }
+  .a4-compact-mode .a4-table th,
+  .a4-compact-mode .a4-table td {
+    padding: 4.5px 8px !important;
+  }
+  .a4-compact-mode .a4-tt-table th,
+  .a4-compact-mode .a4-tt-table td {
+    padding: 2.5px 5px !important;
+  }
+  .a4-section-head {
+    margin-bottom: 6px !important;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+  .a4-diagram-box {
+    padding: 8px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .a4-logic-svg {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: 270px !important;
+  }
+  .a4-table-wrap {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  .a4-table {
+    width: 100% !important;
+    max-width: 100% !important;
+    table-layout: auto !important;
+    font-size: 10px !important;
+    border: none !important;
+  }
+  .a4-tt-split-grid {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+    width: 100% !important;
+  }
+  .a4-tt-sub-card {
+    width: calc(50% - 6px) !important;
+    max-width: calc(50% - 6px) !important;
+    box-sizing: border-box !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .a4-table th,
+  .a4-table td {
+    padding: 6.5px 10px !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  .a4-bool-math {
+    font-size: 10px !important;
+    overflow-wrap: anywhere !important;
+  }
+  .a4-tt-sub-title {
+    font-family: 'DM Sans', var(--font-sans), sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #334155;
+    letter-spacing: 0.01em;
+    margin-bottom: 4px !important;
+  }
+  .a4-tt-table th,
+  .a4-tt-table td {
+    padding: 4.5px 7px !important;
+    font-size: 9.5px !important;
+    line-height: 1.3 !important;
+  }
+  .a4-table thead {
+    display: table-header-group;
+  }
+  .a4-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .a4-ic-summary-list {
+    margin-bottom: 8px !important;
+  }
+  .a4-ic-pinout-grid {
+    display: block !important;
+    width: 100% !important;
+    font-size: 0 !important;
+  }
+  .a4-ic-card {
+    display: inline-block !important;
+    vertical-align: top !important;
+    width: calc(50% - 4px) !important;
+    max-width: calc(50% - 4px) !important;
+    margin: 0 0 8px 0 !important;
+    padding: 8px 10px !important;
+    box-sizing: border-box !important;
+    font-size: 11px !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    overflow: hidden !important;
+  }
+  .a4-ic-card:nth-child(odd) {
+    margin-right: 8px !important;
+  }
+  .a4-ic-card-head {
+    gap: 4px !important;
+  }
+  .a4-ic-card-title {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .a4-dip-svg {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: 130px !important;
+  }
+  .a4-report-footer {
+    margin-top: auto !important;
+    padding-top: 8px !important;
+  }
+}
+
 .hw-form-grid-5 {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr 0.9fr 0.9fr;
